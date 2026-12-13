@@ -62,6 +62,28 @@ class SearchQualityTests(unittest.TestCase):
         self.assertIsNone(self.search.browse("electrical tape"))
         self.assertIsNone(self.search.browse("pneumatic ratchet"))
 
+    def test_every_catalog_id_and_unknown_ids(self):
+        for row in self.search.rows:
+            with self.subTest(product=row["id"]):
+                result = self.search.decision(f"Get details for {row['id'].lower()}.")
+                self.assertEqual(result["product"]["id"], row["id"])
+        for query in ("P-9999", "0099998"):
+            self.assertEqual(self.search.decision(query)["status"], "no_results")
+
+    def test_buyer_requirements_survive_model_rewording(self):
+        async def run():
+            for query, buyer in (
+                ("safety boots", "Do you carry safety boots in size 10?"),
+                ("high visibility vest", "Find me a leather jacket"),
+                ("Cordless Drill 18V", "Is there an 18V cordless drill under RM100?"),
+                ("LED Panel Light 18W", "Can I buy a 75-watt LED panel?"),
+            ):
+                result = await self.search.adecision(query, buyer)
+                self.assertEqual(result["status"], "alternative")
+                self.assertNotIn("product", result)
+
+        asyncio.run(run())
+
     def test_embedding_fallback_requires_strong_signal(self):
         async def run():
             weak = HybridSearch(CatalogService(), semantic_lookup=FakeSemanticLookup(0.3))

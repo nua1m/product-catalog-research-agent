@@ -1,0 +1,21 @@
+[
+  {"query":"Safety boots size 11","status":"alternative","expected_id":"P-0053"},
+  {"query":"Steel toe boots size twelve","status":"alternative","expected_id":"P-0053"},
+  {"query":"Safety Boots Size 7","status":"selected","expected_id":"P-0053"},
+  {"query":"Measuring tape 30 metres","status":"alternative","expected_id":"P-0041"},
+  {"query":"Measuring Tape 5m","status":"selected","expected_id":"P-0041"},
+  {"query":"Cordless drill kit 48 volts","status":"alternative","expected_id":"P-0047"},
+  {"query":"LED panel light 60 watts","status":"alternative","expected_ids_any":["P-0032","P-0033"]},
+  {"query":"LED Panel Light 36W","status":"selected","expected_id":"P-0033"},
+  {"query":"Waterproof jacket","status":"alternative","expected_id":"P-0052"},
+  {"query":"Please look up p-0056","status":"selected","expected_id":"P-0056"},
+  {"query":"Can I get the details for 0090012?","status":"selected","expected_id":"0090012"},
+  {"query":"Look up P-9998","status":"no_results"},
+  {"query":"0099999","status":"no_results"},
+  {"query":"Can you list your electrical items?","status":"category_results","categories":["Electrical","Electricals"]},
+  {"query":"Could I see the range of plumbing supplies you carry?","status":"category_results","categories":["Plumbing"]},
+  {"query":"Which hand tools do you sell?","status":"category_results","categories":["Hand Tools"]},
+  {"query":"Which product categories can I browse?","status":"categories"},
+  {"query":"Cable Gland PG16","status":"needs_clarification","expected_choices":["P-0017","P-0018"]},
+  {"query":"Orchestra tickets","status":"no_results"}
+]

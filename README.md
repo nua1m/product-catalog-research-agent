@@ -31,6 +31,8 @@ Try: `Do you have electrical items?` (lists all nine products in the catalog's `
 
 ## Verification
 
+To try the size check, ask `Do you have size 11 safety boots?`. The chat offers the catalog's size 7 boots and waits for your choice. Start a fresh chat and ask `How much is 0090013?` to try an exact ID with leading zeros.
+
 ```powershell
 .\.venv\Scripts\python.exe verify_catalog.py
 .\.venv\Scripts\python.exe evaluate.py
@@ -38,7 +40,7 @@ Try: `Do you have electrical items?` (lists all nine products in the catalog's `
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-`verify_catalog.py` checks the supplied service's basic contract and prints one finding. `evaluate.py` runs all 20 fixed queries before and after one scoring change. `evaluate_real_world.py` checks 22 practical queries, including absent items. The tests use a scripted model to exercise the real LangChain agent, including async search, tool messages, state across turns, errors, and shortlist merging. These checks do not require an API key. The two evaluation sets were used during development; their scores are regression evidence, not a blind estimate of future accuracy.
+`verify_catalog.py` checks the supplied service. `evaluate.py` runs the 20 supplied queries before and after one scoring change. `evaluate_real_world.py` reports two scores: retrieval on 22 practical queries and decisions on 19 additional questions. A decision passes when both the action and its product IDs or categories match the label. Failures print the query and return a nonzero exit code. The offline tests also exercise all 63 IDs and a shortlist request for an incompatible size. These are development checks. Independent buyer evaluation is still open.
 
 ## Files
 

@@ -158,6 +158,40 @@ class WorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_previously_offered_boots_require_buyer_acceptance(self):
+        async def run():
+            service = CatalogService()
+            calls = [
+                ("search_products", {"query": "Safety Boots Size 7"}),
+                ("add_to_shortlist", {"product_id": "P-0053", "quantity": 1}),
+                ("add_to_shortlist", {"product_id": "P-0053", "quantity": 1}),
+            ]
+            responses = []
+            for index, (name, args) in enumerate(calls):
+                responses.extend([
+                    AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": str(index)}]),
+                    AIMessage(content="Done."),
+                ])
+            agent = create_agent(
+                model=ScriptedModel(responses=responses), tools=make_tools(service, HybridSearch(service)),
+                state_schema=AgentState, checkpointer=InMemorySaver(),
+            )
+            config = {"configurable": {"thread_id": "boot-acceptance"}}
+            for prompt, status in [
+                ("Find size 7 safety boots", "selected"),
+                ("Add those if you have size 11", "requirements_mismatch"),
+                ("Size 7 is fine after all, add one pair", "added"),
+            ]:
+                state = await agent.ainvoke({"messages": [HumanMessage(content=prompt)]}, config)
+                message = next(m for m in reversed(state["messages"]) if isinstance(m, ToolMessage))
+                self.assertEqual(json.loads(message.content)["status"], status)
+                if status == "requirements_mismatch":
+                    self.assertFalse(state.get("shortlist"))
+                    self.assertIsNone(state["selected_product"])
+            self.assertEqual(state["shortlist"][0]["quantity"], 1)
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

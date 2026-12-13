@@ -25,7 +25,9 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You help a user find catalog products and build a shortlist.
 Use search_products for category availability and product searches before selecting
-a product or using a product ID. Never guess
+a product or using a product ID. Keep exact IDs and all requested sizes, units,
+materials and price limits in the search query. An alternative requires an explicit
+choice from the buyer before getting details or adding it. Never guess
 an ID. If search_products returns needs_clarification, copy its question and
 every returned choice with its ID; do not omit or reorder choices and do not add
 your own follow-up question. After the user picks an ID,
@@ -59,7 +61,7 @@ async def enforce_clarification(request, handler):
             result = json.loads(messages[-1].content)
         except (TypeError, ValueError):
             result = {}
-        if result.get("status") == "needs_clarification":
+        if result.get("status") in {"needs_clarification", "alternative"}:
             choices = "\n".join(
                 f"- {row['id']}: {row['name']} ({row['code']})"
                 for row in result["results"]

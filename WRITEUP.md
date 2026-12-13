@@ -8,7 +8,7 @@ The score is `0.55 × TF-IDF + 0.45 × keyword + 0.50 exact-name-or-code + 0.50 
 
 When local search is weak (top score < 0.55), the async tool can use OpenRouter embeddings. A similarity ≥ 0.50 can suggest alternatives, but **never auto-selects** them. The user may say “none.” This helps with unfamiliar wording such as “orange protective clothing.” If the API fails, local search still works. Clear local matches avoid this extra network call.
 
-Broad category requests take a separate path within `search_products`. For example, “Do you have electrical items?” lists all nine rows tagged `Electrical` or `Electricals`; it does not force a single-product confidence decision. The category names come from the supplied data. Requests for a specific product still use hybrid ranking.
+Within `search_products`, exact catalog IDs resolve as strings, preserving leading zeros. Category queries use the catalog labels: “Can you list your electrical items?” returns nine rows. For ranked products, the tool checks explicit sizes, metric lengths, voltages and wattages against catalog text. An unconfirmed requirement produces an alternative and clears the selection. The shortlist tool also checks the buyer's current message. The comparison supports single values and has limited coverage of materials and price limits.
 
 Every tool result fits within 2,000 characters. Search returns compact rows; details truncate descriptions to 450 characters because one supplied description is 3,635 characters. Shortlist state remains complete even if its display is trimmed. Middleware renders every clarification choice and category item directly, preventing the model from omitting one.
 
@@ -27,7 +27,7 @@ The initial submission ranked 11/20 supplied queries correctly. After normalizin
 | Before code-bonus change | 19/20 | `TORQMAX` |
 | After code-bonus change | 20/20 | None |
 
-The 22 additional practical queries score 22/22 for the expected top result or no-result outcome. Across both sets, the agent auto-selects 21 queries, asks for clarification on 16, and returns no result on 5; **none of its auto-selections is wrong in these cases**. I also ran the live OpenRouter agent: “Find a jacket” returns `P-0052`, while “Find a pneumatic ratchet” correctly reports no result.
+The practical suite scores 22/22 for retrieval. A separate set of 19 labeled questions scores 19/19 for both the decision and its returned products or categories. It includes wrong sizes, valid and unknown IDs, and category paraphrases. In live OpenRouter chat, asking to add size 11 boots left the shortlist empty. Accepting size 7 on the next boots turn added one pair.
 
 These are development sets, not a blind test. I inspected the supplied failures when curating vocabulary, and I wrote the practical cases during development. The 20/20 score proves regression coverage on known queries, not future accuracy. A real estimate needs unseen buyer searches and human-checked labels. The embedding threshold is a heuristic, not a calibrated confidence probability.
 

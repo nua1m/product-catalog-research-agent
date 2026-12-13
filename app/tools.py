@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any
 
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_core.tools import InjectedToolCallId, tool
 from langgraph.prebuilt import InjectedState
 from langgraph.types import Command
@@ -13,8 +13,14 @@ from langgraph.types import Command
 from catalog import CatalogService, ProductNotFound
 
 from .search import HybridSearch
+from .specs import missing_requirements
 
 MAX_RESULT_CHARS = 2000
+
+
+def _buyer_text(state: dict) -> str:
+    latest = next((m for m in reversed(state.get("messages", [])) if isinstance(m, HumanMessage)), None)
+    return latest.content if latest and isinstance(latest.content, str) else ""
 
 
 def _json(payload: dict[str, Any]) -> str:
@@ -35,12 +41,13 @@ def make_tools(service: CatalogService, search: HybridSearch):
     @tool
     async def search_products(
         query: str,
+        state: Annotated[dict, InjectedState],
         tool_call_id: Annotated[str, InjectedToolCallId],
     ) -> Command:
         """Search by name, description, or SKU; also list items in a category or list available categories."""
         # Local ranking runs in a worker thread. Weak matches can also await
         # OpenRouter embeddings without blocking the agent event loop.
-        result = await search.adecision(query)
+        result = await search.adecision(query, _buyer_text(state))
         offered = [row["id"] for row in result["results"]]
         selected = result.get("product") if result["status"] == "selected" else None
         return _command(
@@ -98,6 +105,12 @@ def make_tools(service: CatalogService, search: HybridSearch):
             return _command(tool_call_id, {
                 "status": "not_found", "message": f"Product {product_id} was not found."
             })
+        missing = missing_requirements(_buyer_text(state), row)
+        if missing:
+            return _command(tool_call_id, {
+                "status": "requirements_mismatch",
+                "message": "This item cannot be confirmed for " + ", ".join(missing)[:120] + ". Ask the buyer before adding an alternative.",
+            }, selected_product=None)
         item = {key: row[key] for key in ("id", "code", "name", "price", "currency", "uom")}
         item["quantity"] = quantity
         return _command(

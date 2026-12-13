@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
 from catalog import CatalogService
+from .specs import missing_requirements
 from .vocabulary import expand_query, tokens
 
 logger = logging.getLogger(__name__)
@@ -19,7 +21,12 @@ BROWSE_WORDS = {
     "all", "any", "are", "available", "browse", "carry", "categories",
     "category", "do", "equipment", "have", "items", "list", "products",
     "sell", "some", "stock", "supplies", "types", "what", "which", "you",
+    "and", "can", "could", "would", "your", "i", "we", "us", "see", "range",
+    "catalog", "catalogue", "currently", "offer", "department", "kind", "selection",
+    "options", "there", "stocked",
 }
+
+CATALOG_ID = re.compile(r"(?<![\w-])(?:P-\d+|\d{7})(?![\w-])", re.I)
 
 
 def _category_word(word: str) -> str:
@@ -45,6 +52,7 @@ class HybridSearch:
         self.config = config
         self.semantic_lookup = semantic_lookup
         self.rows = service.all_products()
+        self.by_id = {row["id"].upper(): row for row in self.rows}
         # The short name matters more than a long marketing description.
         documents = [
             tokens(f"{row['name']} {row['name']} {row['category']} {row['description']}")
@@ -81,6 +89,8 @@ class HybridSearch:
         if not matching:
             return None
         rows = [row for row in self.rows if row["category"] in matching]
+        if re.search(r"\bin stock\b", query, re.I):
+            rows = [row for row in rows if (row["stock"] or 0) > 0]
         return {
             "status": "category_results",
             "categories": matching,
@@ -139,17 +149,48 @@ class HybridSearch:
         ranked.sort(key=lambda item: (-item["score"], item["id"]))
         return ranked
 
-    def decision(self, query: str) -> dict[str, Any]:
-        category_result = self.browse(query)
-        if category_result is not None:
-            return category_result
-        return self._decision_from_ranked(self.rank(query))
+    def _lookup(self, query):
+        ids = list(dict.fromkeys(CATALOG_ID.findall(query.upper())))
+        if not ids:
+            return self.browse(query)
+        if any(key not in self.by_id for key in ids):
+            return {"status": "no_results", "message": "A requested catalog ID was not found. Check the ID.", "results": []}
+        rows = [{key: self.by_id[item][key] for key in ("id", "code", "name", "category")} for item in ids[:5]]
+        if len(rows) == 1:
+            return {"status": "selected", "product": rows[0], "results": rows}
+        return {"status": "needs_clarification", "question": "Which catalog ID do you want?", "results": rows}
 
-    async def adecision(self, query: str) -> dict[str, Any]:
+    def _check_requirements(self, result, request):
+        if result["status"] not in {"selected", "needs_clarification"}:
+            return result
+        choices = result["results"]
+        missing = missing_requirements(request, self.by_id[choices[0]["id"]])
+        if missing:
+            requested = ", ".join(missing)[:120]
+            return {
+                "status": "alternative",
+                "question": f"I couldn't confirm a match for {requested}. Would you like this alternative instead?",
+                "results": choices[:1],
+            }
+        if result["status"] == "needs_clarification":
+            result["results"] = [item for item in choices if not missing_requirements(request, self.by_id[item["id"]])]
+        return result
+
+    def decision(self, query: str) -> dict[str, Any]:
+        result = self._lookup(query) or self._decision_from_ranked(self.rank(query))
+        return self._check_requirements(result, query)
+
+    async def adecision(self, query: str, buyer_text: str = "") -> dict[str, Any]:
         """Search locally, with a guarded semantic fallback for weak matches."""
-        category_result = self.browse(query)
-        if category_result is not None:
-            return category_result
+        # Preserve an ID or a full category request when the model paraphrases it.
+        result = self._lookup(buyer_text) if buyer_text else None
+        if result is None:
+            result = self._lookup(query)
+        if result is None:
+            result = await self._hybrid_decision(query)
+        return self._check_requirements(result, f"{query} {buyer_text}")
+
+    async def _hybrid_decision(self, query):
         local = await asyncio.to_thread(self.rank, query)
         if not tokens(query):
             return self._decision_from_ranked([])
@@ -201,7 +242,7 @@ class HybridSearch:
             and margin >= self.config.auto_select_margin
         )):
             return {"status": "selected", "product": top, "results": [top]}
-        choices = ranked[:5]
+        choices = [item for item in ranked if item["exact"]][:5] if exact_count > 1 else ranked[:5]
         return {
             "status": "needs_clarification",
             "question": "Which of these products did you mean? Please pick an ID.",

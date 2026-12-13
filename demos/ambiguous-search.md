@@ -23,12 +23,9 @@ Live OpenRouter agent transcript. Tool results are included for verification.
 
 **Agent:** Here are the details for the Hex Bolt M12 x 50mm:
 
-- **Product ID:** P-0001
-- **Code:** FST-HB-M12X50
-- **Category:** Fasteners
 - **Price:** 1.85 MYR
-- **Stock:** 420 units
-- **Description:** Grade 8.8 zinc-plated hexagon head bolt, coarse thread, 50mm shank. 
+- **Stock:** 420 units available
+- **Description:** Grade 8.8 zinc-plated hexagon head bolt, coarse thread, 50mm shank.
 
 Would you like to add this product to your shortlist?
 
@@ -38,11 +35,6 @@ Would you like to add this product to your shortlist?
 
 **Tool result:** `{"status":"selected","product":{"id":"P-0052","code":"SFT-VST-HV","name":"High Visibility Vest","category":"Safety Equipment","score":0.8809,"exact":false},"results":[{"id":"P-0052","code":"SFT-VST-HV","name":"High Visibility Vest","category":"Safety Equipment","score":0.8809,"exact":false}]}`
 
-**Agent:** I found a product related to your search for a jacket:
+**Agent:** The best catalog match for your search is the High Visibility Vest.
 
-- **Product ID:** P-0052
-- **Name:** High Visibility Vest
-- **Code:** SFT-VST-HV
-- **Category:** Safety Equipment
-
-Would you like to see more details about this product or search for something else?
+Would you like to see its details or add it to your shortlist?

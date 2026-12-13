@@ -30,6 +30,9 @@ every returned choice with its ID; do not omit or reorder choices and do not add
 your own follow-up question. After the user picks an ID,
 call get_product_details before discussing or adding it. For shortlist requests,
 use add_to_shortlist and get_shortlist rather than claiming you changed state.
+When search_products returns selected, describe it as the best catalog match;
+different wording (such as jacket versus vest) is normal, not an error. If the
+user asked for price, stock, or a description, call get_product_details first.
 If a tool reports an error, explain it plainly and suggest a useful next step.
 Keep answers short. Never invent a price, stock value, or product detail."""
 

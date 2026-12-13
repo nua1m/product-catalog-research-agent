@@ -26,6 +26,7 @@ SCENARIOS = {
     "invalid-quantity": [
         "Find product code FST-HB-M12X50 and show its details.",
         "Add 0 of P-0001 to my shortlist.",
+        "Find a pneumatic ratchet.",
     ],
 }
 
@@ -48,7 +49,8 @@ async def run_scenario(name: str, prompts: list[str]) -> str:
                 lines.append("")
         lines.extend([f"**Agent:** {result['messages'][-1].content}", ""])
         seen = len(result["messages"])
-    return "\n".join(lines)
+    transcript = "\n".join(lines)
+    return "\n".join(line.rstrip() for line in transcript.splitlines()) + "\n"
 
 
 async def main() -> None:

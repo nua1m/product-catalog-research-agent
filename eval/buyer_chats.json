@@ -1,4 +1,8 @@
 [
+  {"name":"jacket singular", "turns":[
+    {"ask":"Do u have any jacket?", "answer":["P-0052","High Visibility Vest"],"selected":"P-0052","shortlist":{}}]},
+  {"name":"jackets plural", "turns":[
+    {"ask":"do u have any jackets?", "answer":["P-0052","High Visibility Vest"],"selected":"P-0052","shortlist":{}}]},
   {"name":"browse inventory then choose a category", "turns":[
     {"ask":"what items do u have", "answer":["63 catalog items","Cables & Wiring: 13 items","Plumbing: 4 items","Which category"],"selected":null,"shortlist":{}},
     {"ask":"Show me plumbing", "answer":["4 items","P-0058","P-0059","P-0060","P-0061"],"selected":null,"shortlist":{}}]},

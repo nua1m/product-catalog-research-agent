@@ -59,6 +59,9 @@ def tokens(text: str) -> list[str]:
 
 
 def expand_query(words: list[str]) -> list[str]:
+    # Normalize this vocabulary word before expansion. Avoid stripping "s"
+    # generally: words such as brass and product codes need their full spelling.
+    words = ["jacket" if word == "jackets" else word for word in words]
     expanded = list(words)
     for phrase, replacement in ALIASES.items():
         width = len(phrase)

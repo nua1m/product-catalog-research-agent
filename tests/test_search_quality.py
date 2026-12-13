@@ -50,6 +50,30 @@ class SearchQualityTests(unittest.TestCase):
         self.assertEqual(self.search.decision("hex bolt")["status"], "needs_clarification")
         self.assertEqual(self.search.decision("pneumatic ratchet")["status"], "no_results")
 
+    def test_jacket_singular_and_plural_use_same_local_match(self):
+        async def run():
+            service = CatalogService()
+            semantic = Mock()
+            search = HybridSearch(service, semantic_lookup=semantic)
+            for singular, plural in (
+                ("jacket", "jackets"),
+                ("do u have any jacket?", "do u have any jackets?"),
+                ("reflective jacket", "reflective jackets"),
+            ):
+                with self.subTest(query=plural):
+                    self.assertEqual(search.rank(singular), search.rank(plural))
+                    expected = search.decision(singular)
+                    for query in (singular, plural):
+                        result = await search.adecision(query, query)
+                        self.assertEqual(result["status"], expected["status"])
+                        self.assertIn(result["status"], {"selected", "needs_clarification"})
+                        self.assertEqual(result["results"][0]["id"], "P-0052")
+            for query in ("waterproof jackets", "leather jackets"):
+                self.assertEqual((await search.adecision(query, query))["status"], "alternative")
+            semantic.similarities.assert_not_called()
+
+        asyncio.run(run())
+
     def test_budget_filter_checks_beyond_five_visible_choices(self):
         template = self.search.by_id["P-0017"]
         rows = [dict(template, id=f"T-{i}", price=2 if i < 7 else 1) for i in range(8)]

@@ -46,7 +46,7 @@ class SearchQualityTests(unittest.TestCase):
         self.assertEqual(failures, [])
 
     def test_confidence_behavior(self):
-        self.assertEqual(self.search.decision("jacket")["product"]["id"], "P-0052")
+        self.assertEqual(self.search.decision("jacket")["status"], "alternative")
         self.assertEqual(self.search.decision("hex bolt")["status"], "needs_clarification")
         self.assertEqual(self.search.decision("pneumatic ratchet")["status"], "no_results")
 
@@ -66,7 +66,7 @@ class SearchQualityTests(unittest.TestCase):
                     for query in (singular, plural):
                         result = await search.adecision(query, query)
                         self.assertEqual(result["status"], expected["status"])
-                        self.assertIn(result["status"], {"selected", "needs_clarification"})
+                        self.assertEqual(result["status"], "alternative")
                         self.assertEqual(result["results"][0]["id"], "P-0052")
             for query in ("waterproof jackets", "leather jackets"):
                 self.assertEqual((await search.adecision(query, query))["status"], "alternative")

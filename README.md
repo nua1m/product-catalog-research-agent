@@ -27,7 +27,17 @@ Edit `.env` and replace the placeholder with your key from [OpenRouter Keys](htt
 
 On macOS or Linux, activate the virtual environment with `source .venv/bin/activate`, install with `python -m pip install -r requirements.txt`, copy `.env.example` to `.env`, then run `python chat.py`.
 
-Try: `Do you have electrical items?` (lists all nine products in the catalog's `Electrical` and `Electricals` categories), `What items do u have?` (lists categories and counts, then lets you choose one), `Find a jacket` (returns the high visibility vest), or `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits. To remove a whole row, ask `Remove P-0001 from my shortlist`. To reduce its quantity, ask `Remove one of P-0001`. The existing `add_to_shortlist` tool accepts `action="remove"` for these edits.
+Try: `Do you have electrical items?` (lists all nine products in the catalog's `Electrical` and `Electricals` categories), `What items do u have?` (lists categories and counts, then lets you choose one), `Find a jacket` (offers a high visibility vest as an alternative), or `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The default terminal session resumes its saved messages and shortlist after a restart. Completed turns are saved locally in .sessions/chats.sqlite3. To remove a whole row, ask `Remove P-0001 from my shortlist`. To reduce its quantity, ask `Remove one of P-0001`. The existing `add_to_shortlist` tool accepts `action="remove"` for these edits.
+
+## Saved sessions and clear commands
+
+Run `python chat.py --session workshop` to start or resume a named chat.
+Run `python chat.py --new` to start a separate empty chat. The app prints its name.
+Within the terminal, `clear` asks what you mean. `clear screen` clears the display,
+`clear shortlist` empties the saved shortlist, and `new chat` starts a fresh session.
+Resume an older chat using its printed name and --session. Completed turns are
+saved after every successful answer. Failed or interrupted work can be retried
+from the last saved turn. Use one terminal per session.
 
 ## Verification
 
@@ -49,6 +59,11 @@ Run the live buyer checks with an OpenRouter key:
 ```
 
 The fourteen conversations in `eval/buyer_chats.json` check reply text and shortlist contents after every turn, plus the selected ID where relevant. They include panel comparisons, material exclusions, pipe length ranges, RM receipts and missing prices. A mixed shortlist shows the priced subtotal and identifies items whose prices are unavailable. For example, ask "Compare P-0032 and P-0033 on wattage and price", then "Add one of the cheaper panel". To try independently written questions, pass another JSON file with the same structure. Each run makes live API calls and can incur charges.
+
+Additional author-written questions can be run with
+`python evaluate_chats.py eval/fresh_buyer_chats.json`.
+See EVALUATION.md for provenance, results, and an independent review procedure.
+See INTERVIEW_GUIDE.md for the architecture walkthrough and AI-assistance disclosure.
 
 ## Files
 

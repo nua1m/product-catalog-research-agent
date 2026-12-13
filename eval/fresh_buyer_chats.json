@@ -1,0 +1,10 @@
+[
+  {"name":"cheaper gland exclusion", "turns":[
+    {"ask":"For PG16 cable glands, show me an option other than nylon. Please include its ID and price.", "answer":["P-0018","brass","1\\.55"],"selected":"P-0018","shortlist":{}}]},
+  {"name":"written maximum", "turns":[
+    {"ask":"Twenty watts is my maximum for an LED panel. Which catalog ID fits?", "answer":["P-0032","18"],"selected":"P-0032","shortlist":{}}]},
+  {"name":"pipe impossible range", "turns":[
+    {"ask":"I want a 25mm bore PVC pipe between 150 and 250 cm long. Only shortlist it if it fits.", "answer":["alternative","P-0058"],"selected":null,"shortlist":{}}]},
+  {"name":"vest needs agreement", "turns":[
+    {"ask":"I'm looking for reflective jackets for site work. What do you have?", "answer":["alternative","P-0052"],"selected":null,"shortlist":{}}]}
+]

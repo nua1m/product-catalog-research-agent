@@ -44,8 +44,7 @@ its ID and name. If it returns categories, list the category names and counts.
 For a comparison, send all requested IDs in one search_products call with the
 word "compare". Use the comparison rows to answer side by side, showing the
 requested facts for each ID. Leave the choice to the buyer.
-When search_products returns selected, describe it as the best catalog match;
-different wording (such as jacket versus vest) is normal, not an error. If the
+When search_products returns selected, describe it as the best catalog match. If the
 user asked for price, stock, or a description, call get_product_details first.
 Answer material questions using the catalog description. If the excerpt omits
 the material, call get_product_details in the same turn before answering.
@@ -94,6 +93,9 @@ async def enforce_clarification(request, handler):
     messages = request.state.get("messages", [])
     if messages and isinstance(messages[-1], HumanMessage):
         query = messages[-1].content
+        if isinstance(query, str) and query.casefold().strip().rstrip(".!?") == "clear":
+            return AIMessage(content="What would you like to clear? Type 'clear screen', "
+                                     "'clear shortlist', or 'new chat'.")
         if isinstance(query, str) and is_catalog_overview(query):
             return AIMessage(content="", tool_calls=[{
                 "name": "search_products", "args": {"query": query}, "id": uuid4().hex,

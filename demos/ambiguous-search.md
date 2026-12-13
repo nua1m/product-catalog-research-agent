@@ -23,18 +23,21 @@ Live OpenRouter agent transcript. Tool results are included for verification.
 
 **Agent:** Here are the details for the Hex Bolt M12 x 50mm:
 
-- **Price:** 1.85 MYR
-- **Stock:** 420 units available
+- **ID:** P-0001
+- **Code:** FST-HB-M12X50
+- **Category:** Fasteners
+- **Price:** RM 1.85
+- **Unit of Measure:** PCS
+- **Stock:** 420 available
 - **Description:** Grade 8.8 zinc-plated hexagon head bolt, coarse thread, 50mm shank.
 
-Would you like to add this product to your shortlist?
+Would you like to add this item to your shortlist?
 
 **User:** Find a jacket.
 
 **Tool call:** `search_products` with `{"query": "jacket"}`
 
-**Tool result:** `{"status":"selected","product":{"id":"P-0052","code":"SFT-VST-HV","name":"High Visibility Vest","category":"Safety Equipment","score":0.8809,"exact":false},"results":[{"id":"P-0052","code":"SFT-VST-HV","name":"High Visibility Vest","category":"Safety Equipment","score":0.8809,"exact":false}]}`
+**Tool result:** `{"status":"alternative","results":[{"id":"P-0052","code":"SFT-VST-HV","name":"High Visibility Vest","category":"Safety Equipment","score":0.8809,"exact":false}],"question":"Would a High Visibility Vest work as an alternative to a jacket? Please choose its ID if you want it."}`
 
-**Agent:** The best catalog match for your search is the High Visibility Vest.
-
-Would you like to see its details or add it to your shortlist?
+**Agent:** Would a High Visibility Vest work as an alternative to a jacket? Please choose its ID if you want it.
+- P-0052: High Visibility Vest (SFT-VST-HV)

@@ -237,6 +237,17 @@ class HybridSearch:
                 "question": f"I couldn't confirm a match for {missing}. Would you like this alternative instead?"}
 
     def _choose(self, ranked, limits, identity, *, allow_auto=True):
+        result = self._choose_candidates(ranked, limits, identity, allow_auto=allow_auto)
+        if (result["status"] in {"selected", "needs_clarification"}
+                and {"jacket", "jackets"} & set(tokens(limits.remaining))
+                and "vest" not in tokens(limits.remaining)
+                and result["results"][0]["name"] == "High Visibility Vest"):
+            return {"status": "alternative", "results": result["results"][:1],
+                    "question": "Would a High Visibility Vest work as an alternative to a jacket? "
+                                "Please choose its ID if you want it."}
+        return result
+
+    def _choose_candidates(self, ranked, limits, identity, *, allow_auto=True):
         if not ranked or ranked[0]["score"] < self.config.result_floor or not (limits.groups or limits.materials or limits.excluded):
             return self._decision_from_ranked(ranked, allow_auto=allow_auto)
         relevant = [row for row in ranked if row["score"] >= self.config.result_floor

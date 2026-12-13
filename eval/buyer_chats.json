@@ -8,9 +8,11 @@
     {"ask":"Remove the remaining panel from the shortlist.", "answer":["Removed 1"],"shortlist":{}},
     {"ask":"Show my shortlist.", "answer":["empty"],"amounts":["RM0.00"],"shortlist":{}}]},
   {"name":"jacket singular", "turns":[
-    {"ask":"Do u have any jacket?", "answer":["P-0052","High Visibility Vest"],"selected":"P-0052","shortlist":{}}]},
+    {"ask":"Do u have any jacket?", "answer":["P-0052","High Visibility Vest","alternative"],"selected":null,"shortlist":{}},
+    {"ask":"The vest will work. Please add one of P-0052.", "answer":["Added 1"],"shortlist":{"P-0052":1}},
+    {"ask":"clear", "answer":["clear screen","clear shortlist","new chat"],"shortlist":{"P-0052":1}}]},
   {"name":"jackets plural", "turns":[
-    {"ask":"do u have any jackets?", "answer":["P-0052","High Visibility Vest"],"selected":"P-0052","shortlist":{}}]},
+    {"ask":"do u have any jackets?", "answer":["P-0052","High Visibility Vest","alternative"],"selected":null,"shortlist":{}}]},
   {"name":"browse inventory then choose a category", "turns":[
     {"ask":"what items do u have", "answer":["63 catalog items","Cables & Wiring: 13 items","Plumbing: 4 items","Which category"],"selected":null,"shortlist":{}},
     {"ask":"Show me plumbing", "answer":["4 items","P-0058","P-0059","P-0060","P-0061"],"selected":null,"shortlist":{}}]},

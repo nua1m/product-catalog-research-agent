@@ -12,7 +12,7 @@ from langgraph.types import Command
 
 from catalog import CatalogService, ProductNotFound
 
-from .search import HybridSearch
+from .search import COMPARISON, HybridSearch
 from .specs import missing_requirements
 
 MAX_RESULT_CHARS = 2000
@@ -50,6 +50,8 @@ def make_tools(service: CatalogService, search: HybridSearch):
         result = await search.adecision(query, _buyer_text(state))
         offered = [row["id"] for row in result["results"]]
         selected = result.get("product") if result["status"] == "selected" else None
+        if selected:
+            result["description_excerpt"] = service.get_product(selected["id"])["description"][:180]
         return _command(
             tool_call_id, result,
             offered_product_ids=offered,
@@ -76,7 +78,9 @@ def make_tools(service: CatalogService, search: HybridSearch):
             })
         detail = {key: row[key] for key in ("id", "code", "name", "category", "price", "currency", "uom", "stock")}
         detail["description"] = row["description"][:450]
-        return _command(tool_call_id, {"status": "ok", "product": detail}, selected_product=detail)
+        request = _buyer_text(state)
+        selected = None if COMPARISON.search(request) or missing_requirements(request, row) else detail
+        return _command(tool_call_id, {"status": "ok", "product": detail}, selected_product=selected)
 
     @tool
     def add_to_shortlist(

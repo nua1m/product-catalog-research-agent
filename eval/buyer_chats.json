@@ -13,5 +13,14 @@
   {"name":"written minimum", "turns":[
     {"ask":"For an LED panel, thirty watts is my minimum. Can you find one? Include its ID.", "answer":["P-0033","36"],"selected":"P-0033","shortlist":{}}]},
   {"name":"upper limit", "turns":[
-    {"ask":"Which LED panel uses at most 20 watts? Include the ID.", "answer":["P-0032","18"],"selected":"P-0032","shortlist":{}}]}
+    {"ask":"Which LED panel uses at most 20 watts? Include the ID.", "answer":["P-0032","18"],"selected":"P-0032","shortlist":{}}]},
+  {"name":"compare then choose", "turns":[
+    {"ask":"Show P-0033 versus P-0032 side by side with each ID, wattage and price in MYR.", "answer":["P-0032","P-0033","18","36","32","48"],"selected":null,"shortlist":{}},
+    {"ask":"Add one of the cheaper panel to my shortlist.", "answer":["added|shortlist"],"shortlist":{"P-0032":1}}]},
+  {"name":"excluded material", "turns":[
+    {"ask":"For a PG16 cable gland I'll take anything except brass. Which ID and material do you have?", "answer":["P-0017","nylon"],"selected":"P-0017","shortlist":{}},
+    {"ask":"Put two of the nylon ones on my shortlist.", "answer":["added|shortlist"],"shortlist":{"P-0017":2}}]},
+  {"name":"pipe length and bore", "turns":[
+    {"ask":"Add a 25mm bore PVC pipe only if its length is between 100 cm and 200 cm.", "answer":["couldn.t|cannot|no |alternative|does not","3\\s*m"],"selected":null,"shortlist":{}},
+    {"ask":"Actually, 3 metres long works. Shortlist one P-0058.", "answer":["added|shortlist"],"shortlist":{"P-0058":1}}]}
 ]

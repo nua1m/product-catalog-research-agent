@@ -35,9 +35,14 @@ call get_product_details before discussing or adding it. For shortlist requests,
 use add_to_shortlist and get_shortlist rather than claiming you changed state.
 If search_products returns category_results, list every returned product with
 its ID and name. If it returns categories, list the category names and counts.
+For a comparison, send all requested IDs in one search_products call with the
+word "compare". Use the comparison rows to answer side by side, showing the
+requested facts for each ID. Leave the choice to the buyer.
 When search_products returns selected, describe it as the best catalog match;
 different wording (such as jacket versus vest) is normal, not an error. If the
 user asked for price, stock, or a description, call get_product_details first.
+Answer material questions using the catalog description. If the excerpt omits
+the material, call get_product_details in the same turn before answering.
 If a tool reports an error, explain it plainly and suggest a useful next step.
 Keep answers short. Never invent a price, stock value, or product detail."""
 

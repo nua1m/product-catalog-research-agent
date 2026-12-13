@@ -27,12 +27,12 @@ The initial submission ranked 11/20 supplied queries correctly. After normalizin
 | Before code-bonus change | 19/20 | `TORQMAX` |
 | After code-bonus change | 20/20 | None |
 
-The practical suite scores 22/22 for retrieval and 33/33 on labeled decisions. In six live buyer conversations, 9/9 turns passed reply and state checks. Three budget-compatible glands totaled RM3.90. An exact 85 A breaker request left the shortlist empty. An offline fixture also places the only affordable product eighth to check filtering before the five-choice display limit.
+The practical suite scores 22/22 for retrieval and 41/41 on labeled decisions. In nine live buyer conversations, 15/15 turns passed reply and state checks. Comparing two panels returned both prices and left the choice open. Excluding brass found the nylon gland. A 25 mm bore could not satisfy a limit on the length of a 3 m pipe. An offline fixture also places the only affordable product eighth to check filtering before the five-choice display limit.
 
 The project author supplied the regression and live chat scenarios. Independent buyer validation remains open. I inspected the supplied failures when curating vocabulary, and I wrote the practical cases during development. The 20/20 score proves regression coverage on known queries, not future accuracy. A real estimate needs unseen buyer searches and human-checked labels. The embedding threshold is a heuristic, not a calibrated confidence probability.
 
 ## 4. Invented IDs, state, and next improvement
 
-`search_products` writes only its returned IDs into `offered_product_ids`. `get_product_details` and `add_to_shortlist` reject IDs outside that list and check the real catalog. The prompt reinforces the rule, but the tool check is the guard. `add_to_shortlist` rejects zero, negative, fractional, and nonnumeric quantities. Its custom reducer merges repeated IDs by summing quantities and supports a replace signal. The in-memory checkpointer preserves state across chat turns, but not across process restarts.
+`search_products` records the IDs offered in the latest search step. Parallel calls combine their offered IDs and clear the selection if they disagree. `get_product_details` and `add_to_shortlist` reject IDs outside that list and check the real catalog. The prompt reinforces the rule, but the tool check is the guard. `add_to_shortlist` rejects zero, negative, fractional, and nonnumeric quantities. Its custom reducer merges repeated IDs by summing quantities and supports a replace signal. The in-memory checkpointer preserves state across chat turns, but not across process restarts.
 
 With more time, I would collect real, unseen buyer queries, label them independently, then tune the no-result and auto-select thresholds against wrong selections as well as top-1 accuracy. That would test whether the vocabulary and embedding fallback generalize beyond these known cases.

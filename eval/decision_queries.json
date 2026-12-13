@@ -31,5 +31,13 @@
   {"query":"Safety boots size UK 11","status":"alternative","expected_id":"P-0053"},
   {"query":"1000A copper busbar","status":"alternative","expected_id":"0090012"},
   {"query":"Measuring tape at least 300 centimetres","status":"selected","expected_id":"P-0041"},
-  {"query":"Cordless drill 12V or 18V","status":"needs_clarification","expected_choices":["P-0044","P-0047"]}
+  {"query":"Cordless drill 12V or 18V","status":"needs_clarification","expected_choices":["P-0044","P-0047"]},
+  {"query":"Compare P-0032 and P-0033 on price and wattage","status":"comparison","prices":{"P-0032":32,"P-0033":48}},
+  {"query":"PG16 gland except brass","status":"selected","expected_id":"P-0017"},
+  {"query":"PG16 cable gland without nylon","status":"selected","expected_id":"P-0018"},
+  {"query":"PG16 gland no brass or nylon","status":"no_results"},
+  {"query":"PVC pipe between 1 metre and 2 metres long","status":"alternative","expected_id":"P-0058"},
+  {"query":"PVC pipe between 2 and 4 centimetres long","status":"alternative","expected_id":"P-0058"},
+  {"query":"PVC pipe between 250 and 300 cm long","status":"selected","expected_id":"P-0058"},
+  {"query":"PVC pipe, 25mm bore and a length between 3 and 4 metres","status":"selected","expected_id":"P-0058"}
 ]

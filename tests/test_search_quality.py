@@ -63,6 +63,16 @@ class SearchQualityTests(unittest.TestCase):
         result = asyncio.run(self.search.adecision("LED panel 30 watts", "LED panel of at least 30 watts"))
         self.assertEqual(result["product"]["id"], "P-0033")
 
+    def test_buyer_exclusion_survives_positive_model_paraphrase(self):
+        result = asyncio.run(self.search.adecision("brass PG16 cable gland", "PG16 cable gland except brass"))
+        self.assertEqual(result["product"]["id"], "P-0017")
+
+    def test_pipe_range_requires_one_value_and_the_correct_dimension(self):
+        for query in ("PVC pipe between 1 and 2 metres", "PVC pipe between 2 and 4 centimetres long"):
+            self.assertEqual(self.search.decision(query)["status"], "alternative")
+        result = self.search.decision("PVC pipe 25mm bore and a length between 300 and 310 cm")
+        self.assertEqual(result["product"]["id"], "P-0058")
+
     def test_category_browsing(self):
         for query in ("Do you have electrical items?", "Show me electrical products", "electricals"):
             result = self.search.decision(query)

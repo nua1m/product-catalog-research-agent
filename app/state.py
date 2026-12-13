@@ -5,6 +5,27 @@ from __future__ import annotations
 from typing import Annotated, Any, Optional, TypedDict
 
 from langgraph.graph.message import add_messages
+from langgraph.channels import LastValue
+
+
+class OfferedInStep(LastValue):
+    """Replace the previous search batch with all IDs offered in this step."""
+
+    def update(self, values):
+        if not values:
+            return False
+        ids = list(dict.fromkeys(item for batch in values for item in batch))
+        return super().update([ids])
+
+
+class SelectionInStep(LastValue):
+    """Concurrent tools can select a product only when they agree."""
+
+    def update(self, values):
+        if not values:
+            return False
+        ids = {row["id"] if row else None for row in values}
+        return super().update([values[-1] if len(ids) == 1 else None])
 
 
 def add_shortlist_items(
@@ -42,6 +63,6 @@ def add_shortlist_items(
 
 class AgentState(TypedDict, total=False):
     messages: Annotated[list, add_messages]
-    selected_product: Optional[dict[str, Any]]
+    selected_product: Annotated[Optional[dict[str, Any]], SelectionInStep]
     shortlist: Annotated[Optional[list[dict[str, Any]]], add_shortlist_items]
-    offered_product_ids: list[str]
+    offered_product_ids: Annotated[list[str], OfferedInStep]

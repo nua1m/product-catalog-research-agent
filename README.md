@@ -40,7 +40,7 @@ To try the size check, ask `Do you have size 11 safety boots?`. The chat offers 
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-`verify_catalog.py` checks the supplied service. `evaluate.py` runs the 20 supplied queries before and after one scoring change. `evaluate_real_world.py` reports two scores: retrieval on 22 practical queries and decisions on 33 additional questions. A decision passes when both the action and its product IDs or categories match the label. Failures print the query and return a nonzero exit code. The offline tests also exercise all 63 IDs and a shortlist request for an incompatible size. These are development checks. Independent buyer evaluation is still open.
+`verify_catalog.py` checks the supplied service. `evaluate.py` runs the 20 supplied queries before and after one scoring change. `evaluate_real_world.py` reports two scores: retrieval on 22 practical queries and decisions on 41 additional questions. A decision passes when both the action and its product IDs or categories match the label. Failures print the query and return a nonzero exit code. The offline tests also exercise all 63 IDs and a shortlist request for an incompatible size. These are development checks. Independent buyer evaluation is still open.
 
 Run the live buyer checks with an OpenRouter key:
 
@@ -48,7 +48,7 @@ Run the live buyer checks with an OpenRouter key:
 .\.venv\Scripts\python.exe evaluate_chats.py
 ```
 
-The six conversations in `eval/buyer_chats.json` check reply text and shortlist contents after every turn, plus the selected ID where relevant. They include the RM1.30 PG16 gland and a 36 W panel for a 30 W minimum. To try independently written questions, pass another JSON file with the same structure. Each run makes live API calls and can incur charges.
+The nine conversations in `eval/buyer_chats.json` check reply text and shortlist contents after every turn, plus the selected ID where relevant. They include panel comparisons, material exclusions, and pipe length ranges. For example, ask "Compare P-0032 and P-0033 on wattage and price", then "Add one of the cheaper panel". To try independently written questions, pass another JSON file with the same structure. Each run makes live API calls and can incur charges.
 
 ## Files
 

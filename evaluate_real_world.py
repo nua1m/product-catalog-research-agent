@@ -18,6 +18,10 @@ def check_decision(case, result, rows):
         return result["product"]["id"] == case["expected_id"] and ids == [case["expected_id"]]
     if result.get("product") is not None:
         return False
+    if case["status"] == "comparison":
+        return ids == list(case["prices"]) and all(
+            row["price"] == case["prices"][row["id"]] for row in result["results"]
+        )
     if case["status"] == "alternative":
         allowed = case.get("expected_ids_any") or [case["expected_id"]]
         return bool(ids) and set(ids) <= set(allowed)

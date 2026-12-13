@@ -38,6 +38,39 @@ class ScriptedModel(BaseChatModel):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_parallel_searches_and_details_preserve_latest_batch(self):
+        async def run():
+            service = CatalogService()
+
+            def batch(tool_name, field, ids):
+                return AIMessage(content="", tool_calls=[
+                    {"name": tool_name, "args": {field: key}, "id": tool_name + key} for key in ids
+                ])
+
+            ids = ["P-0032", "P-0033"]
+            agent = create_agent(
+                model=ScriptedModel(responses=[
+                    batch("search_products", "query", ids),
+                    batch("get_product_details", "product_id", ids),
+                    AIMessage(content="Both products compared."),
+                    batch("search_products", "query", ["P-0017"]),
+                    AIMessage(content="Found the gland."),
+                ]),
+                tools=make_tools(service, HybridSearch(service)), state_schema=AgentState,
+                checkpointer=InMemorySaver(),
+            )
+            config = {"configurable": {"thread_id": "parallel-comparison"}}
+            state = await agent.ainvoke({"messages": [HumanMessage(content="Compare the two panels.")]}, config)
+            results = [json.loads(m.content) for m in state["messages"] if isinstance(m, ToolMessage)]
+            self.assertEqual([r["status"] for r in results], ["selected", "selected", "ok", "ok"])
+            self.assertEqual(set(state["offered_product_ids"]), set(ids))
+            self.assertIsNone(state["selected_product"])
+            self.assertFalse(state.get("shortlist"))
+            state = await agent.ainvoke({"messages": [HumanMessage(content="Find P-0017")]}, config)
+            self.assertEqual(state["offered_product_ids"], ["P-0017"])
+            self.assertEqual(state["selected_product"]["id"], "P-0017")
+
+        asyncio.run(run())
     def test_shortlist_reducer(self):
         first = add_shortlist_items(None, [{"id": "P-0001", "quantity": 2}])
         merged = add_shortlist_items(first, [{"id": "P-0001", "quantity": 3}])

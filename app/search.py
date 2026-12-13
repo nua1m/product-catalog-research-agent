@@ -27,6 +27,7 @@ BROWSE_WORDS = {
 }
 
 CATALOG_ID = re.compile(r"(?<![\w-])(?:P-\d+|\d{7})(?![\w-])", re.I)
+COMPARISON = re.compile(r"\b(?:compar\w*|vs\.?|versus|differences?|side[ -]by[ -]side)\b", re.I)
 
 
 def _category_word(word: str) -> str:
@@ -155,6 +156,16 @@ class HybridSearch:
             return self.browse(query)
         if any(key not in self.by_id for key in ids):
             return {"status": "no_results", "message": "A requested catalog ID was not found. Check the ID.", "results": []}
+        if len(ids) > 1 and COMPARISON.search(query):
+            if len(ids) > 5:
+                return {"status": "no_results", "message": "Please compare up to five IDs at a time.", "results": []}
+            rows = []
+            for key in ids:
+                row = self.by_id[key]
+                facts = {field: row[field] for field in ("id", "name", "price", "currency", "uom", "stock")}
+                facts["description"] = row["description"][:150]
+                rows.append(facts)
+            return {"status": "comparison", "results": rows}
         rows = [{key: self.by_id[item][key] for key in ("id", "code", "name", "category")} for item in ids[:5]]
         if len(rows) == 1:
             return {"status": "selected", "product": rows[0], "results": rows}
@@ -169,7 +180,7 @@ class HybridSearch:
         if lookup is None and limits.groups:
             lookup = self.browse(limits.remaining) or self.browse(inferred.remaining)
         if lookup:
-            if lookup["status"] == "category_results" and (limits.groups or limits.materials):
+            if lookup["status"] == "category_results" and (limits.groups or limits.materials or limits.excluded):
                 choices = [r for r in lookup["results"] if not limits.missing(self.by_id[r["id"]])]
                 if not choices:
                     return self._decision_from_ranked([]), [], limits, set()
@@ -186,12 +197,12 @@ class HybridSearch:
 
         ranked = self.rank(query)
         identity = set()
-        if limits.groups:
+        if limits.groups or limits.excluded:
             # Rank product words independently of a numeric budget/rating. A cheap
             # bolt containing "40" is irrelevant to a query for lamps under RM40.
             filler = BROWSE_WORDS | {"i", "is", "it", "one", "fits", "rated", "uses", "use",
                                      "each", "per", "unit", "cost", "price", "id", "or"}
-            words = [w for w in tokens(inferred.remaining) if w not in filler]
+            words = [w for w in tokens(inferred.remaining) if w not in filler and w not in limits.excluded]
             family = self.rank(" ".join(words)) if words else []
             if family and family[0]["score"] >= self.config.result_floor and not (ranked and ranked[0]["exact"]):
                 ranked = family
@@ -200,12 +211,16 @@ class HybridSearch:
         return None, ranked, limits, identity
 
     def _alternative(self, row, limits):
-        missing = ", ".join(limits.missing(self.by_id[row["id"]]))[:120]
+        requirements = limits.missing(self.by_id[row["id"]])
+        if any(f"without {word}" in requirements for word in limits.excluded):
+            return {"status": "no_results", "results": [],
+                    "message": "I couldn't confirm a matching product with the requested material exclusions."}
+        missing = ", ".join(requirements)[:120]
         return {"status": "alternative", "results": [row],
                 "question": f"I couldn't confirm a match for {missing}. Would you like this alternative instead?"}
 
     def _choose(self, ranked, limits, identity, *, allow_auto=True):
-        if not ranked or ranked[0]["score"] < self.config.result_floor or not (limits.groups or limits.materials):
+        if not ranked or ranked[0]["score"] < self.config.result_floor or not (limits.groups or limits.materials or limits.excluded):
             return self._decision_from_ranked(ranked, allow_auto=allow_auto)
         relevant = [row for row in ranked if row["score"] >= self.config.result_floor
                     and identity <= set(tokens(row["name"]))]

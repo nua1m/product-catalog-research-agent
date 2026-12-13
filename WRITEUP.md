@@ -27,7 +27,7 @@ The initial submission ranked 11/20 supplied queries correctly. After normalizin
 | Before code-bonus change | 19/20 | `TORQMAX` |
 | After code-bonus change | 20/20 | None |
 
-The practical suite scores 22/22 for retrieval and 41/41 on labeled decisions. In ten live buyer conversations, 18/18 turns passed reply and state checks, including an exact RM2.60 receipt and a mixed shortlist with an unknown price. Comparing two panels returned both prices and left the choice open. Excluding brass found the nylon gland. A 25 mm bore could not satisfy a limit on the length of a 3 m pipe. An offline fixture also places the only affordable product eighth to check filtering before the five-choice display limit.
+The practical suite scores 22/22 for retrieval and 41/41 on labeled decisions. In eleven live buyer conversations, 20/20 turns passed reply and state checks, including an exact RM2.60 receipt and a mixed shortlist with an unknown price. Comparing two panels returned both prices and left the choice open. Excluding brass found the nylon gland. A 25 mm bore could not satisfy a limit on the length of a 3 m pipe. An offline fixture also places the only affordable product eighth to check filtering before the five-choice display limit.
 
 The project author supplied the regression and live chat scenarios. Independent buyer validation remains open. I inspected the supplied failures when curating vocabulary, and I wrote the practical cases during development. The 20/20 score proves regression coverage on known queries, not future accuracy. A real estimate needs unseen buyer searches and human-checked labels. The embedding threshold is a heuristic, not a calibrated confidence probability.
 

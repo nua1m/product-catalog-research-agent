@@ -39,6 +39,25 @@ class ScriptedModel(BaseChatModel):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_overview_uses_real_tool_and_displays_every_category(self):
+        async def run():
+            service = CatalogService()
+            agent = create_agent(
+                model=ScriptedModel(), tools=make_tools(service, HybridSearch(service)),
+                state_schema=AgentState, middleware=[enforce_clarification],
+            )
+            state = await agent.ainvoke({"messages": [HumanMessage(content="what items do u have")]})
+            tools_used = [m for m in state["messages"] if isinstance(m, ToolMessage)]
+            self.assertEqual([m.name for m in tools_used], ["search_products"])
+            answer = state["messages"][-1].content
+            for category in service.list_categories():
+                count = sum(row["category"] == category for row in service.all_products())
+                self.assertIn(f"- {category}: {count} items", answer)
+            self.assertIn("Which category", answer)
+            self.assertFalse(state.get("selected_product"))
+
+        asyncio.run(run())
+
     def test_currency_check_rejects_dollars_even_with_correct_number(self):
         for reply in ("Added two for $2.60.", "RM2.60 ($2.60)", "USD 2.60", "RM2.600"):
             self.assertTrue(currency_errors(reply, ["RM2.60"]), reply)

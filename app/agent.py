@@ -6,17 +6,18 @@ import logging
 import os
 import time
 import json
+from uuid import uuid4
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import wrap_model_call
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from dotenv import load_dotenv
 
 from catalog import CatalogService
 
-from .search import HybridSearch
+from .search import HybridSearch, is_catalog_overview
 from .semantic import OpenRouterSemanticLookup
 from .state import AgentState
 from .tools import make_tools, shortlist_view
@@ -86,6 +87,12 @@ async def time_model_call(request, handler):
 async def enforce_clarification(request, handler):
     """Present exact search choices and category lists without model omissions."""
     messages = request.state.get("messages", [])
+    if messages and isinstance(messages[-1], HumanMessage):
+        query = messages[-1].content
+        if isinstance(query, str) and is_catalog_overview(query):
+            return AIMessage(content="", tool_calls=[{
+                "name": "search_products", "args": {"query": query}, "id": uuid4().hex,
+            }])
     if messages and isinstance(messages[-1], ToolMessage):
         try:
             result = json.loads(messages[-1].content)
@@ -107,7 +114,10 @@ async def enforce_clarification(request, handler):
             categories = "\n".join(
                 f"- {row['name']}: {row['count']} items" for row in result["categories"]
             )
-            return AIMessage(content=f"The catalog has these categories:\n{categories}")
+            total = sum(row["count"] for row in result["categories"])
+            scope = " in stock" if result.get("in_stock_only") else ""
+            return AIMessage(content=f"We have {total} catalog items{scope} across these categories:\n"
+                                     f"{categories}\nWhich category would you like to explore?")
     response = await handler(request)
     # Resolve the receipt only after the model has finished calling tools.
     answer = response.result[-1]

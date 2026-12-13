@@ -86,6 +86,19 @@ class SearchQualityTests(unittest.TestCase):
         self.assertIsNone(self.search.browse("electrical tape"))
         self.assertIsNone(self.search.browse("pneumatic ratchet"))
 
+    def test_inventory_overview_and_specific_requests(self):
+        for query in ("what items do u have", "What do you carry?", "What's in your inventory?"):
+            with self.subTest(query=query):
+                result = self.search.decision(query)
+                self.assertEqual(result["status"], "categories")
+                self.assertEqual(sum(row["count"] for row in result["categories"]), len(self.search.rows))
+        stocked = self.search.decision("What items do u have in stock?")
+        self.assertEqual(sum(row["count"] for row in stocked["categories"]),
+                         sum((row["stock"] or 0) > 0 for row in self.search.rows))
+        self.assertEqual(self.search.decision("what items do u have for plumbing?")["categories"], ["Plumbing"])
+        self.assertIsNone(self.search.browse("what items do u have in my shortlist?"))
+        self.assertIsNone(self.search.browse("do u have hex bolts?"))
+
     def test_every_catalog_id_and_unknown_ids(self):
         for row in self.search.rows:
             with self.subTest(product=row["id"]):

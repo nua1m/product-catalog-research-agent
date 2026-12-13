@@ -30,6 +30,22 @@ CATALOG_ID = re.compile(r"(?<![\w-])(?:P-\d+|\d{7})(?![\w-])", re.I)
 COMPARISON = re.compile(r"\b(?:compar\w*|vs\.?|versus|differences?|side[ -]by[ -]side)\b", re.I)
 
 
+def _browse_words(query: str) -> list[str]:
+    # Keep shorthand normalization local to browsing; "U" can be part of a SKU.
+    query = re.sub(r"\bwhat['’]s\b", "what is", query, flags=re.I)
+    return ["you" if word == "u" else word for word in tokens(query)]
+
+
+def is_catalog_overview(query: str) -> bool:
+    words = set(_browse_words(query))
+    overview_nouns = {"catalog", "catalogue", "inventory", "categories", "category", "items", "products"}
+    if words - BROWSE_WORDS - overview_nouns - {"is"}:
+        return False
+    return bool(words & overview_nouns or "browse" in words or "list" in words or (
+        "what" in words and words & {"have", "sell", "carry", "offer", "available", "stock"}
+    ))
+
+
 def _category_word(word: str) -> str:
     return word[:-1] if word.endswith("s") else word
 
@@ -70,18 +86,19 @@ class HybridSearch:
 
     def browse(self, query: str) -> dict[str, Any] | None:
         """List matching categories when the query asks to browse, not identify one item."""
-        words = tokens(query)
-        requested = {_category_word(word) for word in words if word not in BROWSE_WORDS}
-        if not requested:
-            if not ({"browse", "categories", "category", "products", "items", "list"} & set(words)):
-                return None
-            counts = Counter(row["category"] for row in self.rows)
+        if is_catalog_overview(query):
+            only_in_stock = re.search(r"\bin stock\b", query, re.I)
+            counts = Counter(row["category"] for row in self.rows if not only_in_stock or (row["stock"] or 0) > 0)
             return {
                 "status": "categories",
                 "categories": [{"name": name, "count": counts[name]} for name in sorted(counts)],
+                "in_stock_only": bool(only_in_stock),
                 "results": [],
             }
 
+        requested = {_category_word(word) for word in _browse_words(query) if word not in BROWSE_WORDS}
+        if not requested:
+            return None
         categories = sorted({row["category"] for row in self.rows})
         matching = [
             category for category in categories

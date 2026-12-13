@@ -37,7 +37,7 @@ def make_tools(service: CatalogService, search: HybridSearch):
         query: str,
         tool_call_id: Annotated[str, InjectedToolCallId],
     ) -> Command:
-        """Search the catalog by product name, description, or SKU. Use before choosing an ID."""
+        """Search by name, description, or SKU; also list items in a category or list available categories."""
         # Local ranking runs in a worker thread. Weak matches can also await
         # OpenRouter embeddings without blocking the agent event loop.
         result = await search.adecision(query)

@@ -1,6 +1,6 @@
 # Product Catalog Research Agent
 
-A terminal chat agent that searches a 63-product catalog, asks for clarification when results are close, gives product details, and keeps a shortlist across turns. This is my solution to the [SuDu AI pre-task](https://aserious.sg.larksuite.com/wiki/QHfOwNb3piODiFkysMRlJhklgFf). The `catalog/` and `data/` files came from the [starter kit](https://github.com/aseriousco/product-catalog-kit) and were not changed.
+A terminal chat agent that searches a 63-product catalog, lists products by category, asks for clarification when results are close, gives product details, and keeps a shortlist across turns. This is my solution to the [SuDu AI pre-task](https://aserious.sg.larksuite.com/wiki/QHfOwNb3piODiFkysMRlJhklgFf). The `catalog/` and `data/` files came from the [starter kit](https://github.com/aseriousco/product-catalog-kit) and were not changed.
 
 Search combines local TF-IDF, keyword matching, unit and SKU normalization, and a small product vocabulary. Weak local matches can use [OpenRouter embeddings](https://openrouter.ai/docs/api/api-reference/embeddings/create-embeddings) to suggest alternatives. An embedding-only match never auto-selects a product.
 
@@ -27,7 +27,7 @@ Edit `.env` and replace the placeholder with your key from [OpenRouter Keys](htt
 
 On macOS or Linux, activate the virtual environment with `source .venv/bin/activate`, install with `python -m pip install -r requirements.txt`, copy `.env.example` to `.env`, then run `python chat.py`.
 
-Try: `Find a jacket` (returns the high visibility vest), or `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits.
+Try: `Do you have electrical items?` (lists all nine products in the catalog's `Electrical` and `Electricals` categories), `What products do you have?` (lists categories), `Find a jacket` (returns the high visibility vest), or `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits.
 
 ## Verification
 

@@ -24,12 +24,15 @@ from .tools import make_tools
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You help a user find catalog products and build a shortlist.
-Use search_products before selecting a product or using a product ID. Never guess
+Use search_products for category availability and product searches before selecting
+a product or using a product ID. Never guess
 an ID. If search_products returns needs_clarification, copy its question and
 every returned choice with its ID; do not omit or reorder choices and do not add
 your own follow-up question. After the user picks an ID,
 call get_product_details before discussing or adding it. For shortlist requests,
 use add_to_shortlist and get_shortlist rather than claiming you changed state.
+If search_products returns category_results, list every returned product with
+its ID and name. If it returns categories, list the category names and counts.
 When search_products returns selected, describe it as the best catalog match;
 different wording (such as jacket versus vest) is normal, not an error. If the
 user asked for price, stock, or a description, call get_product_details first.
@@ -49,7 +52,7 @@ async def time_model_call(request, handler):
 
 @wrap_model_call
 async def enforce_clarification(request, handler):
-    """Present the search tool's exact question and every returned choice."""
+    """Present exact search choices and category lists without model omissions."""
     messages = request.state.get("messages", [])
     if messages and isinstance(messages[-1], ToolMessage):
         try:
@@ -62,6 +65,17 @@ async def enforce_clarification(request, handler):
                 for row in result["results"]
             )
             return AIMessage(content=f"{result['question']}\n{choices}")
+        if result.get("status") == "category_results":
+            choices = "\n".join(
+                f"- {row['id']}: {row['name']}" for row in result["results"]
+            )
+            labels = ", ".join(result["categories"])
+            return AIMessage(content=f"Yes. I found {result['total_count']} items in {labels}:\n{choices}")
+        if result.get("status") == "categories":
+            categories = "\n".join(
+                f"- {row['name']}: {row['count']} items" for row in result["categories"]
+            )
+            return AIMessage(content=f"The catalog has these categories:\n{categories}")
     return await handler(request)
 
 

@@ -49,6 +49,19 @@ class SearchQualityTests(unittest.TestCase):
         self.assertEqual(self.search.decision("hex bolt")["status"], "needs_clarification")
         self.assertEqual(self.search.decision("pneumatic ratchet")["status"], "no_results")
 
+    def test_category_browsing(self):
+        for query in ("Do you have electrical items?", "Show me electrical products", "electricals"):
+            result = self.search.decision(query)
+            self.assertEqual(result["status"], "category_results")
+            self.assertEqual(result["categories"], ["Electrical", "Electricals"])
+            self.assertEqual(result["total_count"], 9)
+            self.assertEqual(len(result["results"]), 9)
+            self.assertIn("0090013", {row["id"] for row in result["results"]})
+            self.assertLessEqual(len(json.dumps(result, ensure_ascii=False, separators=(",", ":"))), 2000)
+        self.assertEqual(self.search.decision("What products do you have?")["status"], "categories")
+        self.assertIsNone(self.search.browse("electrical tape"))
+        self.assertIsNone(self.search.browse("pneumatic ratchet"))
+
     def test_embedding_fallback_requires_strong_signal(self):
         async def run():
             weak = HybridSearch(CatalogService(), semantic_lookup=FakeSemanticLookup(0.3))

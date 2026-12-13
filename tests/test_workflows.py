@@ -79,6 +79,36 @@ class WorkflowTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_category_query_lists_all_electrical_items(self):
+        async def run():
+            service = CatalogService()
+            model = ScriptedModel(responses=[AIMessage(content="", tool_calls=[{
+                "name": "search_products",
+                "args": {"query": "Do you have electrical items?"},
+                "id": "category_search",
+            }])])
+            agent = create_agent(
+                model=model,
+                tools=make_tools(service, HybridSearch(service)),
+                system_prompt=SYSTEM_PROMPT,
+                state_schema=AgentState,
+                middleware=[enforce_clarification, time_model_call],
+                checkpointer=InMemorySaver(),
+            )
+            result = await agent.ainvoke(
+                {"messages": [HumanMessage(content="Do you have electrical items?")]},
+                {"configurable": {"thread_id": "category-search"}},
+            )
+            messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+            self.assertEqual(len(messages), 1)
+            payload = json.loads(messages[0].content)
+            self.assertEqual(payload["status"], "category_results")
+            self.assertEqual(len(result["offered_product_ids"]), 9)
+            self.assertTrue(all(row["id"] in result["messages"][-1].content for row in payload["results"]))
+            self.assertLessEqual(len(messages[0].content), 2000)
+
+        asyncio.run(run())
+
     def test_shortlist_across_turns_and_invalid_input(self):
         async def run():
             service = CatalogService()

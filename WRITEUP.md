@@ -8,7 +8,9 @@ The score is `0.55 × TF-IDF + 0.45 × keyword + 0.50 exact-name-or-code + 0.50 
 
 When local search is weak (top score < 0.55), the async tool can use OpenRouter embeddings. A similarity ≥ 0.50 can suggest alternatives, but **never auto-selects** them. The user may say “none.” This helps with unfamiliar wording such as “orange protective clothing.” If the API fails, local search still works. Clear local matches avoid this extra network call.
 
-Every tool result fits within 2,000 characters. Search returns compact rows; details truncate descriptions to 450 characters because one supplied description is 3,635 characters. Shortlist state remains complete even if its display is trimmed. Middleware renders every clarification choice directly, preventing the model from omitting one.
+Broad category requests take a separate path within `search_products`. For example, “Do you have electrical items?” lists all nine rows tagged `Electrical` or `Electricals`; it does not force a single-product confidence decision. The category names come from the supplied data. Requests for a specific product still use hybrid ranking.
+
+Every tool result fits within 2,000 characters. Search returns compact rows; details truncate descriptions to 450 characters because one supplied description is 3,635 characters. Shortlist state remains complete even if its display is trimmed. Middleware renders every clarification choice and category item directly, preventing the model from omitting one.
 
 ## 2. What I verified about the supplied service
 

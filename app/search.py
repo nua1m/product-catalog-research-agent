@@ -14,6 +14,17 @@ from .vocabulary import expand_query, tokens
 
 logger = logging.getLogger(__name__)
 
+# These words express a browsing request rather than a product specification.
+BROWSE_WORDS = {
+    "all", "any", "are", "available", "browse", "carry", "categories",
+    "category", "do", "equipment", "have", "items", "list", "products",
+    "sell", "some", "stock", "supplies", "types", "what", "which", "you",
+}
+
+
+def _category_word(word: str) -> str:
+    return word[:-1] if word.endswith("s") else word
+
 @dataclass(frozen=True)
 class SearchConfig:
     semantic_weight: float = 0.55
@@ -47,6 +58,38 @@ class HybridSearch:
         }
         self.vectors = [self._vector(doc) for doc in documents]
         self.norms = [self._norm(vector) for vector in self.vectors]
+
+    def browse(self, query: str) -> dict[str, Any] | None:
+        """List matching categories when the query asks to browse, not identify one item."""
+        words = tokens(query)
+        requested = {_category_word(word) for word in words if word not in BROWSE_WORDS}
+        if not requested:
+            if not ({"browse", "categories", "category", "products", "items", "list"} & set(words)):
+                return None
+            counts = Counter(row["category"] for row in self.rows)
+            return {
+                "status": "categories",
+                "categories": [{"name": name, "count": counts[name]} for name in sorted(counts)],
+                "results": [],
+            }
+
+        categories = sorted({row["category"] for row in self.rows})
+        matching = [
+            category for category in categories
+            if requested <= {_category_word(word) for word in tokens(category)}
+        ]
+        if not matching:
+            return None
+        rows = [row for row in self.rows if row["category"] in matching]
+        return {
+            "status": "category_results",
+            "categories": matching,
+            "total_count": len(rows),
+            "results": [
+                {key: row[key] for key in ("id", "code", "name", "category")}
+                for row in rows
+            ],
+        }
 
     def _vector(self, words: list[str]) -> dict[str, float]:
         counts = Counter(words)
@@ -97,10 +140,16 @@ class HybridSearch:
         return ranked
 
     def decision(self, query: str) -> dict[str, Any]:
+        category_result = self.browse(query)
+        if category_result is not None:
+            return category_result
         return self._decision_from_ranked(self.rank(query))
 
     async def adecision(self, query: str) -> dict[str, Any]:
         """Search locally, with a guarded semantic fallback for weak matches."""
+        category_result = self.browse(query)
+        if category_result is not None:
+            return category_result
         local = await asyncio.to_thread(self.rank, query)
         if not tokens(query):
             return self._decision_from_ranked([])

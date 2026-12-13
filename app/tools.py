@@ -1,0 +1,128 @@
+"""The four tools exposed to the model."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from typing import Annotated, Any
+
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import InjectedToolCallId, tool
+from langgraph.prebuilt import InjectedState
+from langgraph.types import Command
+
+from catalog import CatalogService, ProductNotFound
+
+from .search import HybridSearch
+
+MAX_RESULT_CHARS = 2000
+
+
+def _json(payload: dict[str, Any]) -> str:
+    content = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    if len(content) > MAX_RESULT_CHARS:
+        raise ValueError("Tool result exceeded 2,000 characters")
+    return content
+
+
+def _command(tool_call_id: str, payload: dict[str, Any], **updates: Any) -> Command:
+    return Command(update={
+        **updates,
+        "messages": [ToolMessage(content=_json(payload), tool_call_id=tool_call_id)],
+    })
+
+
+def make_tools(service: CatalogService, search: HybridSearch):
+    @tool
+    async def search_products(
+        query: str,
+        tool_call_id: Annotated[str, InjectedToolCallId],
+    ) -> Command:
+        """Search the catalog by product name, description, or SKU. Use before choosing an ID."""
+        # TF-IDF ranking runs in a worker thread, so it does not block the
+        # agent's event loop. This is an actual asynchronous tool execution.
+        result = await asyncio.to_thread(search.decision, query)
+        offered = [row["id"] for row in result["results"]]
+        selected = result.get("product") if result["status"] == "selected" else None
+        return _command(
+            tool_call_id, result,
+            offered_product_ids=offered,
+            selected_product=selected,
+        )
+
+    @tool
+    def get_product_details(
+        product_id: str,
+        state: Annotated[dict, InjectedState],
+        tool_call_id: Annotated[str, InjectedToolCallId],
+    ) -> Command:
+        """Get price, stock, and a short description for a product returned by search."""
+        try:
+            row = service.get_product(product_id)
+        except ProductNotFound:
+            return _command(tool_call_id, {
+                "status": "not_found", "message": f"Product {product_id} was not found. Search again."
+            })
+        if product_id not in state.get("offered_product_ids", []):
+            return _command(tool_call_id, {
+                "status": "search_required",
+                "message": "Search for this product before requesting its details.",
+            })
+        detail = {key: row[key] for key in ("id", "code", "name", "category", "price", "currency", "uom", "stock")}
+        detail["description"] = row["description"][:450]
+        return _command(tool_call_id, {"status": "ok", "product": detail}, selected_product=detail)
+
+    @tool
+    def add_to_shortlist(
+        product_id: str,
+        quantity: int,
+        state: Annotated[dict, InjectedState],
+        tool_call_id: Annotated[str, InjectedToolCallId],
+    ) -> Command:
+        """Add a positive whole-number quantity of a previously found product to the shortlist."""
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+            return _command(tool_call_id, {
+                "status": "invalid_quantity", "message": "Quantity must be a positive whole number."
+            })
+        if product_id not in state.get("offered_product_ids", []):
+            return _command(tool_call_id, {
+                "status": "search_required",
+                "message": "I can only add a product returned by the latest search. Search first.",
+            })
+        try:
+            row = service.get_product(product_id)
+        except ProductNotFound:
+            return _command(tool_call_id, {
+                "status": "not_found", "message": f"Product {product_id} was not found."
+            })
+        item = {key: row[key] for key in ("id", "code", "name", "price", "currency", "uom")}
+        item["quantity"] = quantity
+        return _command(
+            tool_call_id,
+            {"status": "added", "id": product_id, "quantity_added": quantity},
+            shortlist=[item],
+        )
+
+    @tool
+    def get_shortlist(state: Annotated[dict, InjectedState]) -> dict[str, Any]:
+        """Show the current shortlist from agent state with merged quantities and total."""
+        items = state.get("shortlist") or []
+        total = sum(item["price"] * item["quantity"] for item in items if item["price"] is not None)
+        unpriced = sum(1 for item in items if item["price"] is None)
+        visible = [
+            {key: item[key] for key in ("id", "name", "quantity", "uom", "price")}
+            for item in items[:12]
+        ]
+        payload = {
+            "status": "ok", "items": visible, "item_count": len(items),
+            "more_items": max(0, len(items) - len(visible)),
+            "known_total_myr": round(total, 2), "unpriced_item_count": unpriced,
+        }
+        # A shortlist can grow past 12 rows. Keep trimming the view until the
+        # tool response is within the task's limit; the state remains complete.
+        while len(json.dumps(payload, ensure_ascii=False, separators=(",", ":"))) > MAX_RESULT_CHARS:
+            visible.pop()
+            payload["more_items"] += 1
+        return payload
+
+    return [search_products, get_product_details, add_to_shortlist, get_shortlist]

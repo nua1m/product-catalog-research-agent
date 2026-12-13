@@ -1,0 +1,128 @@
+"""Integration checks for state updates and LangChain tool execution."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import unittest
+
+from langchain.agents import create_agent
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import Field
+
+from app.agent import SYSTEM_PROMPT, enforce_clarification, time_model_call
+from app.search import HybridSearch
+from app.state import AgentState, add_shortlist_items
+from app.tools import make_tools
+from catalog import CatalogService
+
+
+class ScriptedModel(BaseChatModel):
+    responses: list[AIMessage] = Field(default_factory=list)
+    calls: int = 0
+
+    @property
+    def _llm_type(self) -> str:
+        return "scripted"
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
+        response = self.responses[self.calls]
+        self.calls += 1
+        return ChatResult(generations=[ChatGeneration(message=response)])
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_shortlist_reducer(self):
+        first = add_shortlist_items(None, [{"id": "P-0001", "quantity": 2}])
+        merged = add_shortlist_items(first, [{"id": "P-0001", "quantity": 3}])
+        self.assertEqual(merged[0]["quantity"], 5)
+        self.assertEqual(first[0]["quantity"], 2)
+        reset = add_shortlist_items(merged, {"replace": True, "items": [{"id": "P-0003", "quantity": 1}]})
+        self.assertEqual(reset, [{"id": "P-0003", "quantity": 1}])
+
+    def test_async_search_tool_updates_state(self):
+        async def run():
+            service = CatalogService()
+            model = ScriptedModel(responses=[
+                AIMessage(content="", tool_calls=[{
+                    "name": "search_products", "args": {"query": "hex bolt"}, "id": "search_1"
+                }]),
+                AIMessage(content="Here are the choices."),
+            ])
+            agent = create_agent(
+                model=model,
+                tools=make_tools(service, HybridSearch(service)),
+                system_prompt=SYSTEM_PROMPT,
+                state_schema=AgentState,
+                middleware=[enforce_clarification, time_model_call],
+                checkpointer=InMemorySaver(),
+            )
+            result = await agent.ainvoke(
+                {"messages": [HumanMessage(content="Find a hex bolt")]},
+                {"configurable": {"thread_id": "integration-search"}},
+            )
+            self.assertEqual(result["offered_product_ids"][0], "P-0001")
+            tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+            self.assertEqual(len(tool_messages), 1)
+            self.assertEqual(json.loads(tool_messages[0].content)["status"], "needs_clarification")
+            self.assertLessEqual(len(tool_messages[0].content), 2000)
+            self.assertIn("P-0004", result["messages"][-1].content)
+
+        asyncio.run(run())
+
+    def test_shortlist_across_turns_and_invalid_input(self):
+        async def run():
+            service = CatalogService()
+            calls = [
+                ("search_products", {"query": "FST-HB-M12X50"}),
+                ("get_product_details", {"product_id": "P-0001"}),
+                ("add_to_shortlist", {"product_id": "P-0001", "quantity": 2}),
+                ("add_to_shortlist", {"product_id": "P-0001", "quantity": 3}),
+                ("add_to_shortlist", {"product_id": "P-0001", "quantity": 0}),
+                ("add_to_shortlist", {"product_id": "P-9999", "quantity": 1}),
+                ("get_product_details", {"product_id": "P-9999"}),
+                ("get_shortlist", {}),
+            ]
+            responses = []
+            for index, (name, args) in enumerate(calls):
+                responses.extend([
+                    AIMessage(content="", tool_calls=[{
+                        "name": name, "args": args, "id": f"call_{index}"
+                    }]),
+                    AIMessage(content="Done."),
+                ])
+            agent = create_agent(
+                model=ScriptedModel(responses=responses),
+                tools=make_tools(service, HybridSearch(service)),
+                system_prompt=SYSTEM_PROMPT,
+                state_schema=AgentState,
+                middleware=[enforce_clarification, time_model_call],
+                checkpointer=InMemorySaver(),
+            )
+            config = {"configurable": {"thread_id": "integration-shortlist"}}
+            result = None
+            for index in range(len(calls)):
+                result = await agent.ainvoke(
+                    {"messages": [HumanMessage(content=f"Step {index}")]}, config
+                )
+            self.assertIsNotNone(result)
+            self.assertEqual(result["shortlist"][0]["quantity"], 5)
+            self.assertEqual(len(result["shortlist"]), 1)
+            messages = [json.loads(m.content) for m in result["messages"] if isinstance(m, ToolMessage)]
+            self.assertEqual(messages[-4]["status"], "invalid_quantity")
+            self.assertEqual(messages[-3]["status"], "search_required")
+            self.assertEqual(messages[-2]["status"], "not_found")
+            self.assertEqual(messages[-1]["items"][0]["quantity"], 5)
+            self.assertTrue(all(len(json.dumps(message)) <= 2000 for message in messages))
+
+        asyncio.run(run())
+
+
+if __name__ == "__main__":
+    unittest.main()

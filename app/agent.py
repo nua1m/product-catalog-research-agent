@@ -1,0 +1,84 @@
+"""LangChain agent and OpenRouter model configuration."""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+import json
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import wrap_model_call
+from langchain_core.messages import AIMessage, ToolMessage
+from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.memory import InMemorySaver
+from dotenv import load_dotenv
+
+from catalog import CatalogService
+
+from .search import HybridSearch
+from .state import AgentState
+from .tools import make_tools
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """You help a user find catalog products and build a shortlist.
+Use search_products before selecting a product or using a product ID. Never guess
+an ID. If search_products returns needs_clarification, copy its question and
+every returned choice with its ID; do not omit or reorder choices and do not add
+your own follow-up question. After the user picks an ID,
+call get_product_details before discussing or adding it. For shortlist requests,
+use add_to_shortlist and get_shortlist rather than claiming you changed state.
+If a tool reports an error, explain it plainly and suggest a useful next step.
+Keep answers short. Never invent a price, stock value, or product detail."""
+
+
+@wrap_model_call
+async def time_model_call(request, handler):
+    """Measure each model call without logging prompts or API credentials."""
+    started = time.perf_counter()
+    try:
+        return await handler(request)
+    finally:
+        logger.info("model_call_seconds=%.3f", time.perf_counter() - started)
+
+
+@wrap_model_call
+async def enforce_clarification(request, handler):
+    """Present the search tool's exact question and every returned choice."""
+    messages = request.state.get("messages", [])
+    if messages and isinstance(messages[-1], ToolMessage):
+        try:
+            result = json.loads(messages[-1].content)
+        except (TypeError, ValueError):
+            result = {}
+        if result.get("status") == "needs_clarification":
+            choices = "\n".join(
+                f"- {row['id']}: {row['name']} ({row['code']})"
+                for row in result["results"]
+            )
+            return AIMessage(content=f"{result['question']}\n{choices}")
+    return await handler(request)
+
+
+def build_agent(*, api_key: str | None = None, model_name: str | None = None):
+    load_dotenv()
+    key = api_key or os.getenv("OPENROUTER_API_KEY")
+    if not key:
+        raise RuntimeError("Set OPENROUTER_API_KEY before running the chat agent.")
+    model = ChatOpenAI(
+        model=model_name or os.getenv("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
+        api_key=key,
+        base_url="https://openrouter.ai/api/v1",
+        temperature=0,
+    )
+    service = CatalogService()
+    search = HybridSearch(service)
+    return create_agent(
+        model=model,
+        tools=make_tools(service, search),
+        system_prompt=SYSTEM_PROMPT,
+        state_schema=AgentState,
+        middleware=[enforce_clarification, time_model_call],
+        checkpointer=InMemorySaver(),
+    )

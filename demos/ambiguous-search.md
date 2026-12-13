@@ -1,0 +1,32 @@
+# Ambiguous Search
+
+Live OpenRouter agent transcript. Tool results are included for verification.
+
+**User:** Find a hex bolt.
+
+**Tool call:** `search_products` with `{"query": "hex bolt"}`
+
+**Tool result:** `{"status":"needs_clarification","question":"Which of these products did you mean? Please pick an ID.","results":[{"id":"P-0001","code":"FST-HB-M12X50","name":"Hex Bolt M12 x 50mm","category":"Fasteners","score":0.7984,"exact":false},{"id":"P-0009","code":"FST-HB-M16X80","name":"Hex Bolt M16 x 80mm","category":"Fasteners","score":0.791,"exact":false},{"id":"P-0003","code":"FST-HB-M10X40","name":"Hex Bolt M10 x 40mm","category":"Fasteners","score":0.7814,"exact":false},{"id":"P-0002","code":"FST-HB-M12X50-HD","name":"Hex Bolt M12 x 50mm HD","category":"Fasteners","score":0.7676,"exact":false},{"id":"P-0004","code":"FST-HN-M12","name":"Hex Nut M12","category":"Fasteners","score":0.4307,"exact":false}]}`
+
+**Agent:** Which of these products did you mean? Please pick an ID.
+- P-0001: Hex Bolt M12 x 50mm (FST-HB-M12X50)
+- P-0009: Hex Bolt M16 x 80mm (FST-HB-M16X80)
+- P-0003: Hex Bolt M10 x 40mm (FST-HB-M10X40)
+- P-0002: Hex Bolt M12 x 50mm HD (FST-HB-M12X50-HD)
+- P-0004: Hex Nut M12 (FST-HN-M12)
+
+**User:** I choose P-0001. Show me its details.
+
+**Tool call:** `get_product_details` with `{"product_id": "P-0001"}`
+
+**Tool result:** `{"status":"ok","product":{"id":"P-0001","code":"FST-HB-M12X50","name":"Hex Bolt M12 x 50mm","category":"Fasteners","price":1.85,"currency":"MYR","uom":"PCS","stock":420,"description":"Grade 8.8 zinc-plated hexagon head bolt, coarse thread, 50mm shank."}}`
+
+**Agent:** Here are the details for the Hex Bolt M12 x 50mm:
+
+- **Code:** FST-HB-M12X50
+- **Category:** Fasteners
+- **Price:** 1.85 MYR
+- **Stock:** 420 units available
+- **Description:** Grade 8.8 zinc-plated hexagon head bolt, coarse thread, 50mm shank. 
+
+Let me know if you want to add it to your shortlist!

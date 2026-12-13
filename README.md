@@ -1,0 +1,54 @@
+# Product Catalog Research Agent
+
+A terminal chat agent that searches a 63-product catalog, asks for clarification when results are close, gives product details, and keeps a shortlist across turns. This is my solution to the [SuDu AI pre-task](https://aserious.sg.larksuite.com/wiki/QHfOwNb3piODiFkysMRlJhklgFf). The `catalog/` and `data/` files came from the [starter kit](https://github.com/aseriousco/product-catalog-kit) and were not changed.
+
+## Requirements
+
+- Python 3.10 or newer (tested with Python 3.11)
+- An OpenRouter API key and a model that supports tool calling
+
+## Setup and run
+
+From the project directory, run:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Edit `.env` and replace the placeholder with your key from [OpenRouter Keys](https://openrouter.ai/settings/keys). Keep `.env` private; Git ignores it. The default model is `openai/gpt-4o-mini`. Change `OPENROUTER_MODEL` in `.env` to use another OpenRouter model that supports tool calling.
+
+```powershell
+.\.venv\Scripts\python.exe chat.py
+```
+
+On macOS or Linux, activate the virtual environment with `source .venv/bin/activate`, install with `python -m pip install -r requirements.txt`, copy `.env.example` to `.env`, then run `python chat.py`.
+
+Try: `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits.
+
+## Verification
+
+```powershell
+.\.venv\Scripts\python.exe verify_catalog.py
+.\.venv\Scripts\python.exe evaluate.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+`verify_catalog.py` checks the supplied service's basic contract and prints one finding. `evaluate.py` runs all 20 fixed queries before and after one scoring change. The tests use a scripted model to exercise the real LangChain agent, including async search, tool messages, state across turns, errors, and shortlist merging. They do not require an API key.
+
+## Files
+
+| Path | Purpose |
+|---|---|
+| `app/search.py` | TF-IDF plus keyword ranking and confidence decisions |
+| `app/state.py` | LangGraph state and custom shortlist reducer |
+| `app/tools.py` | Four model-facing tools and compact responses |
+| `app/agent.py` | LangChain `create_agent`, OpenRouter model, middleware |
+| `chat.py` | Interactive terminal chat |
+| `record_demos.py` | Recreate the three live transcripts (uses OpenRouter) |
+| `evaluate.py`, `verify_catalog.py` | Retrieval evaluation and service contract check |
+| `WRITEUP.md` | Design choices, findings, and results |
+| `demos/` | Three short example transcripts |
+
+This project uses `langchain==1.0.4` and `langgraph==1.0.3` as required. `langgraph-prebuilt==1.0.2` is also pinned because a newer prebuilt release failed to import with LangGraph 1.0.3 in this environment. The OpenRouter connection uses LangChain's OpenAI-compatible client and the OpenRouter base URL.

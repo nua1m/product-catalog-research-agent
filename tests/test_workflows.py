@@ -18,6 +18,7 @@ from app.search import HybridSearch
 from app.state import AgentState, add_shortlist_items
 from app.tools import make_tools
 from catalog import CatalogService
+from evaluate_chats import currency_errors
 
 
 class ScriptedModel(BaseChatModel):
@@ -38,6 +39,59 @@ class ScriptedModel(BaseChatModel):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_currency_check_rejects_dollars_even_with_correct_number(self):
+        for reply in ("Added two for $2.60.", "RM2.60 ($2.60)", "USD 2.60", "RM2.600"):
+            self.assertTrue(currency_errors(reply, ["RM2.60"]), reply)
+        self.assertFalse(currency_errors("Added subtotal: RM2.60.", ["RM2.60"]))
+
+    def test_wrong_model_currency_is_replaced_by_catalog_receipt(self):
+        async def run():
+            service = CatalogService()
+            model = ScriptedModel(responses=[
+                AIMessage(content="", tool_calls=[{
+                    "name": "add_to_shortlist", "args": {"product_id": "P-0017", "quantity": 2}, "id": "add"
+                }]),
+                AIMessage(content="The total is $2.60."),
+            ])
+            agent = create_agent(model=model, tools=make_tools(service, HybridSearch(service)),
+                                 state_schema=AgentState, middleware=[enforce_clarification])
+            state = await agent.ainvoke({"offered_product_ids": ["P-0017"],
+                                         "messages": [HumanMessage(content="Add two of those.")]})
+            reply = state["messages"][-1].content
+            self.assertIn("RM2.60", reply)
+            self.assertNotIn("$", reply)
+            self.assertEqual(state["shortlist"][0]["quantity"], 2)
+        asyncio.run(run())
+
+    def test_tool_rejects_boolean_quantity_before_it_reaches_state(self):
+        service = CatalogService()
+        add = make_tools(service, HybridSearch(service))[2]
+        update = add.invoke({"type": "tool_call", "name": add.name, "id": "bool", "args": {
+            "product_id": "P-0017", "quantity": True, "state": {"offered_product_ids": ["P-0017"]},
+        }}).update
+        self.assertEqual(json.loads(update["messages"][0].content)["status"], "invalid_quantity")
+        self.assertNotIn("shortlist", update)
+
+    def test_summary_after_parallel_add_uses_committed_quantities(self):
+        async def run():
+            service = CatalogService()
+            model = ScriptedModel(responses=[
+                AIMessage(content="", tool_calls=[
+                    {"name": "get_shortlist", "args": {}, "id": "show"},
+                    {"name": "add_to_shortlist", "args": {"product_id": "P-0017", "quantity": 2}, "id": "add"},
+                ]),
+                AIMessage(content="Your shortlist is empty."),
+            ])
+            agent = create_agent(model=model, tools=make_tools(service, HybridSearch(service)),
+                                 state_schema=AgentState, middleware=[enforce_clarification])
+            state = await agent.ainvoke({"offered_product_ids": ["P-0017"],
+                "messages": [HumanMessage(content="Add two and show the whole shortlist.")]})
+            reply = state["messages"][-1].content
+            self.assertIn("P-0017: 2", reply)
+            self.assertIn("Total: RM2.60.", reply)
+            self.assertNotIn("empty", reply)
+        asyncio.run(run())
+
     def test_parallel_searches_and_details_preserve_latest_batch(self):
         async def run():
             service = CatalogService()

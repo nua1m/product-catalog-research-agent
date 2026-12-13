@@ -19,7 +19,7 @@ from catalog import CatalogService
 from .search import HybridSearch
 from .semantic import OpenRouterSemanticLookup
 from .state import AgentState
-from .tools import make_tools
+from .tools import make_tools, shortlist_view
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,31 @@ Answer material questions using the catalog description. If the excerpt omits
 the material, call get_product_details in the same turn before answering.
 If a tool reports an error, explain it plainly and suggest a useful next step.
 Keep answers short. Never invent a price, stock value, or product detail."""
+
+SYSTEM_PROMPT += """
+Catalog amounts are Malaysian ringgit. Write them as RM with two decimal places.
+After successfully adding or showing shortlist items the application displays
+the receipt. If the buyer asked a separate question too, put only the answer
+to that question after [[also]] in your final reply. For a whole-shortlist total use
+get_shortlist. A null total_display means the full total is unavailable."""
+
+
+def _shortlist_reply(result):
+    if not result["item_count"]:
+        return "Your shortlist is empty. Total: RM0.00."
+    lines = []
+    for item in result["items"]:
+        price = "price unavailable" if item["price"] is None else f"RM{item['price']:.2f} per {item['uom']}"
+        lines.append(f"- {item['id']}: {item['quantity']} × {item['name']} ({price})")
+    if result["more_items"]:
+        lines.append(f"{result['more_items']} more items on the shortlist.")
+    if result["total_display"] is not None:
+        lines.append(f"Total: {result['total_display']}.")
+    else:
+        if result["priced_subtotal_display"] is not None:
+            lines.append(f"Subtotal for priced items: {result['priced_subtotal_display']}.")
+        lines.append(f"Full total unavailable. Items missing a price: {result['unpriced_item_count']}.")
+    return "\n".join(lines)
 
 
 @wrap_model_call
@@ -83,7 +108,33 @@ async def enforce_clarification(request, handler):
                 f"- {row['name']}: {row['count']} items" for row in result["categories"]
             )
             return AIMessage(content=f"The catalog has these categories:\n{categories}")
-    return await handler(request)
+    response = await handler(request)
+    # Resolve the receipt only after the model has finished calling tools.
+    answer = response.result[-1]
+    if not isinstance(answer, AIMessage) or answer.tool_calls or not isinstance(answer.content, str):
+        return response
+    receipts = []
+    for message in reversed(messages):
+        if not isinstance(message, ToolMessage):
+            break
+        if message.name not in {"add_to_shortlist", "get_shortlist"}:
+            continue
+        payload = json.loads(message.content)
+        if message.name == "get_shortlist" and payload.get("status") == "ok":
+            # A parallel get_shortlist saw the state before any sibling adds.
+            # At this point LangGraph has merged every update in the step.
+            receipts.append(_shortlist_reply(shortlist_view(request.state.get("shortlist") or [])))
+        elif payload.get("status") == "added":
+            receipts.append(payload["receipt"])
+        elif payload.get("message"):
+            receipts.append(payload["message"])
+    if receipts:
+        canonical = "\n".join(reversed(receipts))
+        extra = answer.content.partition("[[also]]")[2].strip()
+        if extra and "$" not in extra and "USD" not in extra.upper():
+            canonical += "\n\n" + extra
+        return AIMessage(content=canonical)
+    return response
 
 
 def build_agent(*, api_key: str | None = None, model_name: str | None = None):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Annotated, Any
 
 from langchain_core.messages import HumanMessage, ToolMessage
@@ -35,6 +36,30 @@ def _command(tool_call_id: str, payload: dict[str, Any], **updates: Any) -> Comm
         **updates,
         "messages": [ToolMessage(content=_json(payload), tool_call_id=tool_call_id)],
     })
+
+
+def shortlist_view(items):
+    total = sum((Decimal(str(item["price"])) * item["quantity"]
+                 for item in items if item["price"] is not None), Decimal(0))
+    unpriced = sum(1 for item in items if item["price"] is None)
+    visible = [
+        {key: item[key] for key in ("id", "name", "quantity", "uom", "price")}
+        for item in items[:12]
+    ]
+    payload = {
+        "status": "ok", "items": visible, "item_count": len(items),
+        "more_items": max(0, len(items) - len(visible)),
+        "known_total_myr": float(total), "unpriced_item_count": unpriced,
+        "currency": "MYR",
+        "total_display": None if unpriced else f"RM{total:.2f}",
+        "priced_subtotal_display": f"RM{total:.2f}" if len(items) > unpriced else None,
+    }
+    # A shortlist can grow past 12 rows. Keep trimming the view until the
+    # tool response is within the task's limit; the state remains complete.
+    while len(json.dumps(payload, ensure_ascii=False)) > MAX_RESULT_CHARS:
+        visible.pop()
+        payload["more_items"] += 1
+    return payload
 
 
 def make_tools(service: CatalogService, search: HybridSearch):
@@ -85,7 +110,7 @@ def make_tools(service: CatalogService, search: HybridSearch):
     @tool
     def add_to_shortlist(
         product_id: str,
-        quantity: int | float | str,
+        quantity: int | float | str | bool,
         state: Annotated[dict, InjectedState],
         tool_call_id: Annotated[str, InjectedToolCallId],
     ) -> Command:
@@ -117,32 +142,24 @@ def make_tools(service: CatalogService, search: HybridSearch):
             }, selected_product=None)
         item = {key: row[key] for key in ("id", "code", "name", "price", "currency", "uom")}
         item["quantity"] = quantity
+        receipt = f"Added {quantity} × {row['name']} ({product_id}) to your shortlist."
+        amount = None
+        if row["price"] is None:
+            receipt += " Price unavailable."
+        else:
+            unit_price = Decimal(str(row["price"]))
+            amount = f"RM{unit_price * quantity:.2f}"
+            receipt += f" Added subtotal: {amount} at RM{unit_price:.2f} per {row['uom']}."
         return _command(
             tool_call_id,
-            {"status": "added", "id": product_id, "quantity_added": quantity},
+            {"status": "added", "id": product_id, "quantity_added": quantity,
+             "currency": row["currency"], "amount_added": amount, "receipt": receipt},
             shortlist=[item],
         )
 
     @tool
     def get_shortlist(state: Annotated[dict, InjectedState]) -> dict[str, Any]:
         """Show the current shortlist from agent state with merged quantities and total."""
-        items = state.get("shortlist") or []
-        total = sum(item["price"] * item["quantity"] for item in items if item["price"] is not None)
-        unpriced = sum(1 for item in items if item["price"] is None)
-        visible = [
-            {key: item[key] for key in ("id", "name", "quantity", "uom", "price")}
-            for item in items[:12]
-        ]
-        payload = {
-            "status": "ok", "items": visible, "item_count": len(items),
-            "more_items": max(0, len(items) - len(visible)),
-            "known_total_myr": round(total, 2), "unpriced_item_count": unpriced,
-        }
-        # A shortlist can grow past 12 rows. Keep trimming the view until the
-        # tool response is within the task's limit; the state remains complete.
-        while len(json.dumps(payload, ensure_ascii=False, separators=(",", ":"))) > MAX_RESULT_CHARS:
-            visible.pop()
-            payload["more_items"] += 1
-        return payload
+        return shortlist_view(state.get("shortlist") or [])
 
     return [search_products, get_product_details, add_to_shortlist, get_shortlist]

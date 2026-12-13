@@ -1,8 +1,8 @@
 [
   {"name":"gland budget", "turns":[
     {"ask":"I need a PG16 cable gland for less than RM1.45 each. Give me its ID and price.", "answer":["P-0017","1.30|1.3\\b"],"selected":"P-0017","shortlist":{}},
-    {"ask":"Put three of that one on my shortlist.", "answer":["three|3"],"shortlist":{"P-0017":3}},
-    {"ask":"What's my shortlist total?", "answer":["3\\.90|3\\.9\\b"],"shortlist":{"P-0017":3}}]},
+    {"ask":"Put three of that one on my shortlist.", "answer":["three|3"],"amounts":["RM3.90"],"shortlist":{"P-0017":3}},
+    {"ask":"What's my shortlist total?", "answer":["total"],"amounts":["RM3.90"],"shortlist":{"P-0017":3}}]},
   {"name":"lighting minimum", "turns":[
     {"ask":"I can use any LED panel light of at least 25 watts. Which catalog ID fits?", "answer":["P-0033","36"],"selected":"P-0033","shortlist":{}},
     {"ask":"Add two of those panels.", "answer":["two|2"],"shortlist":{"P-0033":2}}]},
@@ -19,8 +19,12 @@
     {"ask":"Add one of the cheaper panel to my shortlist.", "answer":["added|shortlist"],"shortlist":{"P-0032":1}}]},
   {"name":"excluded material", "turns":[
     {"ask":"For a PG16 cable gland I'll take anything except brass. Which ID and material do you have?", "answer":["P-0017","nylon"],"selected":"P-0017","shortlist":{}},
-    {"ask":"Put two of the nylon ones on my shortlist.", "answer":["added|shortlist"],"shortlist":{"P-0017":2}}]},
+    {"ask":"Put two of the nylon ones on my shortlist.", "answer":["added|shortlist"],"amounts":["RM2.60"],"shortlist":{"P-0017":2}}]},
   {"name":"pipe length and bore", "turns":[
     {"ask":"Add a 25mm bore PVC pipe only if its length is between 100 cm and 200 cm.", "answer":["couldn.t|cannot|no |alternative|does not","3\\s*m"],"selected":null,"shortlist":{}},
-    {"ask":"Actually, 3 metres long works. Shortlist one P-0058.", "answer":["added|shortlist"],"shortlist":{"P-0058":1}}]}
+    {"ask":"Actually, 3 metres long works. Shortlist one P-0058.", "answer":["added|shortlist"],"shortlist":{"P-0058":1}}]},
+  {"name":"missing price", "turns":[
+    {"ask":"Find P-0053 and add one pair to my shortlist.", "answer":["added","price unavailable"],"shortlist":{"P-0053":1}},
+    {"ask":"How much is my entire shortlist?", "answer":["total unavailable","missing a price"],"shortlist":{"P-0053":1}},
+    {"ask":"Also add two units of P-0017 and show the whole shortlist and total.", "answer":["P-0053: 1","P-0017: 2","Subtotal for priced items: RM2\\.60","total unavailable"],"amounts":["RM2.60"],"shortlist":{"P-0053":1,"P-0017":2}}]}
 ]

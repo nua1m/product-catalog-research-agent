@@ -10,7 +10,7 @@ When local search is weak (top score < 0.55), the async tool can use OpenRouter 
 
 Exact ID lookups preserve leading zeros. Category queries use catalog labels. For a constrained product search, the agent ranks product terms, checks relevant candidates against the buyer’s limits, then makes a confidence decision. This lets the RM1.30 PG16 gland surface when the higher-ranked RM1.55 gland exceeds a budget. Unit prices, sizes, metric lengths and electrical ratings support comparisons. For example, 36 W satisfies “at least 30 watts.” Missing evidence leads to clarification or an alternative. The shortlist tool checks requirements again when adding an item.
 
-Every tool result fits within 2,000 characters. Search returns compact rows; details truncate descriptions to 450 characters because one supplied description is 3,635 characters. Shortlist state remains complete even if its display is trimmed. Middleware renders every clarification choice and category item directly, preventing the model from omitting one.
+Every tool result fits within 2,000 characters. Search returns compact rows; details truncate descriptions to 450 characters because one supplied description is 3,635 characters. Receipts use decimal catalog prices. The displayed shortlist reads the merged state after concurrent tool calls and distinguishes a priced subtotal from a full total. Middleware renders every clarification choice and category item directly, preventing the model from omitting one.
 
 ## 2. What I verified about the supplied service
 
@@ -27,7 +27,7 @@ The initial submission ranked 11/20 supplied queries correctly. After normalizin
 | Before code-bonus change | 19/20 | `TORQMAX` |
 | After code-bonus change | 20/20 | None |
 
-The practical suite scores 22/22 for retrieval and 41/41 on labeled decisions. In nine live buyer conversations, 15/15 turns passed reply and state checks. Comparing two panels returned both prices and left the choice open. Excluding brass found the nylon gland. A 25 mm bore could not satisfy a limit on the length of a 3 m pipe. An offline fixture also places the only affordable product eighth to check filtering before the five-choice display limit.
+The practical suite scores 22/22 for retrieval and 41/41 on labeled decisions. In ten live buyer conversations, 18/18 turns passed reply and state checks, including an exact RM2.60 receipt and a mixed shortlist with an unknown price. Comparing two panels returned both prices and left the choice open. Excluding brass found the nylon gland. A 25 mm bore could not satisfy a limit on the length of a 3 m pipe. An offline fixture also places the only affordable product eighth to check filtering before the five-choice display limit.
 
 The project author supplied the regression and live chat scenarios. Independent buyer validation remains open. I inspected the supplied failures when curating vocabulary, and I wrote the practical cases during development. The 20/20 score proves regression coverage on known queries, not future accuracy. A real estimate needs unseen buyer searches and human-checked labels. The embedding threshold is a heuristic, not a calibrated confidence probability.
 

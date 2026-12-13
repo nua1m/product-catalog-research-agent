@@ -48,7 +48,7 @@ Run the live buyer checks with an OpenRouter key:
 .\.venv\Scripts\python.exe evaluate_chats.py
 ```
 
-The nine conversations in `eval/buyer_chats.json` check reply text and shortlist contents after every turn, plus the selected ID where relevant. They include panel comparisons, material exclusions, and pipe length ranges. For example, ask "Compare P-0032 and P-0033 on wattage and price", then "Add one of the cheaper panel". To try independently written questions, pass another JSON file with the same structure. Each run makes live API calls and can incur charges.
+The ten conversations in `eval/buyer_chats.json` check reply text and shortlist contents after every turn, plus the selected ID where relevant. They include panel comparisons, material exclusions, pipe length ranges, RM receipts and missing prices. A mixed shortlist shows the priced subtotal and identifies items whose prices are unavailable. For example, ask "Compare P-0032 and P-0033 on wattage and price", then "Add one of the cheaper panel". To try independently written questions, pass another JSON file with the same structure. Each run makes live API calls and can incur charges.
 
 ## Files
 

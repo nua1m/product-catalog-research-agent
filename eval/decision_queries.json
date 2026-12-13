@@ -17,5 +17,19 @@
   {"query":"Which hand tools do you sell?","status":"category_results","categories":["Hand Tools"]},
   {"query":"Which product categories can I browse?","status":"categories"},
   {"query":"Cable Gland PG16","status":"needs_clarification","expected_choices":["P-0017","P-0018"]},
-  {"query":"Orchestra tickets","status":"no_results"}
+  {"query":"Orchestra tickets","status":"no_results"},
+  {"query":"Do you have a PG16 cable gland under RM1.40?","status":"selected","expected_id":"P-0017"},
+  {"query":"Cable gland at most RM1.30","status":"selected","expected_id":"P-0017"},
+  {"query":"Cable gland below RM1.30","status":"alternative","expected_ids_any":["P-0017","P-0018"]},
+  {"query":"PG16 cable gland between RM1.40 and RM1.60","status":"selected","expected_id":"P-0018"},
+  {"query":"I need an LED panel light rated at least 30 watts. Which one fits?","status":"selected","expected_id":"P-0033"},
+  {"query":"LED panel between 15 and 20 watts","status":"selected","expected_id":"P-0032"},
+  {"query":"LED panel 36 watts or more","status":"selected","expected_id":"P-0033"},
+  {"query":"LED panel above 36 watts","status":"alternative","expected_ids_any":["P-0032","P-0033"]},
+  {"query":"Hex bolt under RM1.50","status":"selected","expected_id":"P-0003"},
+  {"query":"MCB 80 amp curve C","status":"alternative","expected_id":"P-0024"},
+  {"query":"Safety boots size UK 11","status":"alternative","expected_id":"P-0053"},
+  {"query":"1000A copper busbar","status":"alternative","expected_id":"0090012"},
+  {"query":"Measuring tape at least 300 centimetres","status":"selected","expected_id":"P-0041"},
+  {"query":"Cordless drill 12V or 18V","status":"needs_clarification","expected_choices":["P-0044","P-0047"]}
 ]

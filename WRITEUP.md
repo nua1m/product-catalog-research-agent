@@ -8,7 +8,7 @@ The score is `0.55 × TF-IDF + 0.45 × keyword + 0.50 exact-name-or-code + 0.50 
 
 When local search is weak (top score < 0.55), the async tool can use OpenRouter embeddings. A similarity ≥ 0.50 can suggest alternatives, but **never auto-selects** them. The user may say “none.” This helps with unfamiliar wording such as “orange protective clothing.” If the API fails, local search still works. Clear local matches avoid this extra network call.
 
-Within `search_products`, exact catalog IDs resolve as strings, preserving leading zeros. Category queries use the catalog labels: “Can you list your electrical items?” returns nine rows. For ranked products, the tool checks explicit sizes, metric lengths, voltages and wattages against catalog text. An unconfirmed requirement produces an alternative and clears the selection. The shortlist tool also checks the buyer's current message. The comparison supports single values and has limited coverage of materials and price limits.
+Exact ID lookups preserve leading zeros. Category queries use catalog labels. For a constrained product search, the agent ranks product terms, checks relevant candidates against the buyer’s limits, then makes a confidence decision. This lets the RM1.30 PG16 gland surface when the higher-ranked RM1.55 gland exceeds a budget. Unit prices, sizes, metric lengths and electrical ratings support comparisons. For example, 36 W satisfies “at least 30 watts.” Missing evidence leads to clarification or an alternative. The shortlist tool checks requirements again when adding an item.
 
 Every tool result fits within 2,000 characters. Search returns compact rows; details truncate descriptions to 450 characters because one supplied description is 3,635 characters. Shortlist state remains complete even if its display is trimmed. Middleware renders every clarification choice and category item directly, preventing the model from omitting one.
 
@@ -27,9 +27,9 @@ The initial submission ranked 11/20 supplied queries correctly. After normalizin
 | Before code-bonus change | 19/20 | `TORQMAX` |
 | After code-bonus change | 20/20 | None |
 
-The practical suite scores 22/22 for retrieval. A separate set of 19 labeled questions scores 19/19 for both the decision and its returned products or categories. It includes wrong sizes, valid and unknown IDs, and category paraphrases. In live OpenRouter chat, asking to add size 11 boots left the shortlist empty. Accepting size 7 on the next boots turn added one pair.
+The practical suite scores 22/22 for retrieval and 33/33 on labeled decisions. In six live buyer conversations, 9/9 turns passed reply and state checks. Three budget-compatible glands totaled RM3.90. An exact 85 A breaker request left the shortlist empty. An offline fixture also places the only affordable product eighth to check filtering before the five-choice display limit.
 
-These are development sets, not a blind test. I inspected the supplied failures when curating vocabulary, and I wrote the practical cases during development. The 20/20 score proves regression coverage on known queries, not future accuracy. A real estimate needs unseen buyer searches and human-checked labels. The embedding threshold is a heuristic, not a calibrated confidence probability.
+The project author supplied the regression and live chat scenarios. Independent buyer validation remains open. I inspected the supplied failures when curating vocabulary, and I wrote the practical cases during development. The 20/20 score proves regression coverage on known queries, not future accuracy. A real estimate needs unseen buyer searches and human-checked labels. The embedding threshold is a heuristic, not a calibrated confidence probability.
 
 ## 4. Invented IDs, state, and next improvement
 

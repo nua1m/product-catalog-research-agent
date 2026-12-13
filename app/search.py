@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from catalog import CatalogService
-from .specs import missing_requirements
+from .specs import Requirements
 from .vocabulary import expand_query, tokens
 
 logger = logging.getLogger(__name__)
@@ -160,49 +160,81 @@ class HybridSearch:
             return {"status": "selected", "product": rows[0], "results": rows}
         return {"status": "needs_clarification", "question": "Which catalog ID do you want?", "results": rows}
 
-    def _check_requirements(self, result, request):
-        if result["status"] not in {"selected", "needs_clarification"}:
-            return result
-        choices = result["results"]
-        missing = missing_requirements(request, self.by_id[choices[0]["id"]])
-        if missing:
-            requested = ", ".join(missing)[:120]
-            return {
-                "status": "alternative",
-                "question": f"I couldn't confirm a match for {requested}. Would you like this alternative instead?",
-                "results": choices[:1],
-            }
-        if result["status"] == "needs_clarification":
-            result["results"] = [item for item in choices if not missing_requirements(request, self.by_id[item["id"]])]
-        return result
+    def _local_search(self, query, buyer_text):
+        inferred = Requirements.parse(query)
+        buyer = Requirements.parse(buyer_text)
+        limits = buyer.with_context(inferred) if buyer_text else inferred
+        lookup = self._lookup(buyer_text) if buyer_text else None
+        lookup = lookup or self._lookup(query)
+        if lookup is None and limits.groups:
+            lookup = self.browse(limits.remaining) or self.browse(inferred.remaining)
+        if lookup:
+            if lookup["status"] == "category_results" and (limits.groups or limits.materials):
+                choices = [r for r in lookup["results"] if not limits.missing(self.by_id[r["id"]])]
+                if not choices:
+                    return self._decision_from_ranked([]), [], limits, set()
+                lookup.update(results=choices, total_count=len(choices))
+            elif lookup["results"] and lookup["status"] in {"selected", "needs_clarification"}:
+                matching = [r for r in lookup["results"] if not limits.missing(self.by_id[r["id"]])]
+                if not matching:
+                    return self._alternative(lookup["results"][0], limits), [], limits, set()
+                if len(matching) == 1:
+                    lookup = {"status": "selected", "product": matching[0], "results": matching}
+                else:
+                    lookup["results"] = matching
+            return lookup, [], limits, set()
+
+        ranked = self.rank(query)
+        identity = set()
+        if limits.groups:
+            # Rank product words independently of a numeric budget/rating. A cheap
+            # bolt containing "40" is irrelevant to a query for lamps under RM40.
+            filler = BROWSE_WORDS | {"i", "is", "it", "one", "fits", "rated", "uses", "use",
+                                     "each", "per", "unit", "cost", "price", "id", "or"}
+            words = [w for w in tokens(inferred.remaining) if w not in filler]
+            family = self.rank(" ".join(words)) if words else []
+            if family and family[0]["score"] >= self.config.result_floor and not (ranked and ranked[0]["exact"]):
+                ranked = family
+            if ranked:
+                identity = set(words) & set(tokens(ranked[0]["name"]))
+        return None, ranked, limits, identity
+
+    def _alternative(self, row, limits):
+        missing = ", ".join(limits.missing(self.by_id[row["id"]]))[:120]
+        return {"status": "alternative", "results": [row],
+                "question": f"I couldn't confirm a match for {missing}. Would you like this alternative instead?"}
+
+    def _choose(self, ranked, limits, identity, *, allow_auto=True):
+        if not ranked or ranked[0]["score"] < self.config.result_floor or not (limits.groups or limits.materials):
+            return self._decision_from_ranked(ranked, allow_auto=allow_auto)
+        relevant = [row for row in ranked if row["score"] >= self.config.result_floor
+                    and identity <= set(tokens(row["name"]))]
+        if not relevant:
+            return self._decision_from_ranked([])
+        compatible = [row for row in relevant if not limits.missing(self.by_id[row["id"]])]
+        if not compatible:
+            return self._alternative(relevant[0], limits)
+        return self._decision_from_ranked(compatible, allow_auto=allow_auto)
 
     def decision(self, query: str) -> dict[str, Any]:
-        result = self._lookup(query) or self._decision_from_ranked(self.rank(query))
-        return self._check_requirements(result, query)
+        lookup, ranked, limits, identity = self._local_search(query, "")
+        return lookup or self._choose(ranked, limits, identity)
 
     async def adecision(self, query: str, buyer_text: str = "") -> dict[str, Any]:
-        """Search locally, with a guarded semantic fallback for weak matches."""
-        # Preserve an ID or a full category request when the model paraphrases it.
-        result = self._lookup(buyer_text) if buyer_text else None
-        if result is None:
-            result = self._lookup(query)
-        if result is None:
-            result = await self._hybrid_decision(query)
-        return self._check_requirements(result, f"{query} {buyer_text}")
-
-    async def _hybrid_decision(self, query):
-        local = await asyncio.to_thread(self.rank, query)
+        lookup, local, limits, identity = await asyncio.to_thread(self._local_search, query, buyer_text)
+        if lookup:
+            return lookup
         if not tokens(query):
             return self._decision_from_ranked([])
         if not self.semantic_lookup or (local and local[0]["score"] >= self.config.semantic_fallback_trigger):
-            return self._decision_from_ranked(local)
+            return self._choose(local, limits, identity)
         try:
             similarity = await self.semantic_lookup.similarities(query, self.rows)
         except Exception:
             logger.warning("Semantic lookup unavailable; using local ranking", exc_info=True)
-            return self._decision_from_ranked(local)
+            return self._choose(local, limits, identity)
         if not similarity or max(similarity.values()) < self.config.semantic_fallback_minimum:
-            return self._decision_from_ranked(local)
+            return self._choose(local, limits, identity)
         local_scores = {item["id"]: item["score"] for item in local}
         ranked = []
         for row in self.rows:
@@ -217,7 +249,7 @@ class HybridSearch:
             })
         ranked.sort(key=lambda item: (-item["score"], item["id"]))
         # A semantic-only rescue is a suggestion, never an automatic choice.
-        result = self._decision_from_ranked(ranked, allow_auto=False)
+        result = self._choose(ranked, limits, identity, allow_auto=False)
         result["strategy"] = "semantic_fallback"
         if result["status"] == "needs_clarification":
             result["question"] = (

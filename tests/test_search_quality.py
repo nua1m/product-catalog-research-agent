@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import unittest
+from unittest.mock import Mock
 from pathlib import Path
 
 from app.search import HybridSearch
@@ -48,6 +49,19 @@ class SearchQualityTests(unittest.TestCase):
         self.assertEqual(self.search.decision("jacket")["product"]["id"], "P-0052")
         self.assertEqual(self.search.decision("hex bolt")["status"], "needs_clarification")
         self.assertEqual(self.search.decision("pneumatic ratchet")["status"], "no_results")
+
+    def test_budget_filter_checks_beyond_five_visible_choices(self):
+        template = self.search.by_id["P-0017"]
+        rows = [dict(template, id=f"T-{i}", price=2 if i < 7 else 1) for i in range(8)]
+        service = Mock()
+        service.all_products.return_value = rows
+        search = HybridSearch(service)
+        self.assertNotIn("T-7", [item["id"] for item in search.decision("Cable Gland PG16")["results"]])
+        self.assertEqual(search.decision("Cable Gland PG16 below RM1.50")["product"]["id"], "T-7")
+
+    def test_buyer_minimum_survives_exact_model_paraphrase(self):
+        result = asyncio.run(self.search.adecision("LED panel 30 watts", "LED panel of at least 30 watts"))
+        self.assertEqual(result["product"]["id"], "P-0033")
 
     def test_category_browsing(self):
         for query in ("Do you have electrical items?", "Show me electrical products", "electricals"):

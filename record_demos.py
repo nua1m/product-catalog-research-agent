@@ -15,6 +15,7 @@ SCENARIOS = {
     "ambiguous-search": [
         "Find a hex bolt.",
         "I choose P-0001. Show me its details.",
+        "Find a jacket.",
     ],
     "shortlist-across-turns": [
         "Find product code FST-HB-M12X50 and show its details.",

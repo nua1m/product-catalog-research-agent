@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from catalog import CatalogService
 
 from .search import HybridSearch
+from .semantic import OpenRouterSemanticLookup
 from .state import AgentState
 from .tools import make_tools
 
@@ -73,7 +74,12 @@ def build_agent(*, api_key: str | None = None, model_name: str | None = None):
         temperature=0,
     )
     service = CatalogService()
-    search = HybridSearch(service)
+    search = HybridSearch(
+        service,
+        semantic_lookup=OpenRouterSemanticLookup(
+            key, os.getenv("OPENROUTER_EMBEDDING_MODEL", "openai/text-embedding-3-small")
+        ),
+    )
     return create_agent(
         model=model,
         tools=make_tools(service, search),

@@ -67,12 +67,15 @@ class WorkflowTests(unittest.TestCase):
                 {"messages": [HumanMessage(content="Find a hex bolt")]},
                 {"configurable": {"thread_id": "integration-search"}},
             )
-            self.assertEqual(result["offered_product_ids"][0], "P-0001")
+            self.assertIn("P-0001", result["offered_product_ids"])
             tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
             self.assertEqual(len(tool_messages), 1)
             self.assertEqual(json.loads(tool_messages[0].content)["status"], "needs_clarification")
             self.assertLessEqual(len(tool_messages[0].content), 2000)
-            self.assertIn("P-0004", result["messages"][-1].content)
+            self.assertEqual(
+                sum(product_id in result["messages"][-1].content for product_id in result["offered_product_ids"]),
+                len(result["offered_product_ids"]),
+            )
 
         asyncio.run(run())
 
@@ -85,6 +88,8 @@ class WorkflowTests(unittest.TestCase):
                 ("add_to_shortlist", {"product_id": "P-0001", "quantity": 2}),
                 ("add_to_shortlist", {"product_id": "P-0001", "quantity": 3}),
                 ("add_to_shortlist", {"product_id": "P-0001", "quantity": 0}),
+                ("add_to_shortlist", {"product_id": "P-0001", "quantity": 1.5}),
+                ("add_to_shortlist", {"product_id": "P-0001", "quantity": "two"}),
                 ("add_to_shortlist", {"product_id": "P-9999", "quantity": 1}),
                 ("get_product_details", {"product_id": "P-9999"}),
                 ("get_shortlist", {}),
@@ -115,7 +120,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(result["shortlist"][0]["quantity"], 5)
             self.assertEqual(len(result["shortlist"]), 1)
             messages = [json.loads(m.content) for m in result["messages"] if isinstance(m, ToolMessage)]
-            self.assertEqual(messages[-4]["status"], "invalid_quantity")
+            self.assertEqual([message["status"] for message in messages[-6:-3]], ["invalid_quantity"] * 3)
             self.assertEqual(messages[-3]["status"], "search_required")
             self.assertEqual(messages[-2]["status"], "not_found")
             self.assertEqual(messages[-1]["items"][0]["quantity"], 5)

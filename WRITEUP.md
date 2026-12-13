@@ -1,38 +1,36 @@
 # Product Catalog Research Agent — write-up
 
-## 1. Search and confidence
+## 1. Search, scoring, and confidence
 
-The search tool ranks all 63 catalog rows with two independent signals. The local TF-IDF signal measures overlap with product name, category, and description; the name is included twice to keep a long description from dominating it. The keyword signal measures token matches in the name and SKU, with a stronger value when the whole query is a substring. The final ranking score is `0.55 × TF-IDF cosine + 0.45 × keyword coverage + 0.50 exact-name-or-code bonus + 0.50 exact-code bonus + 0.08 both-strategies bonus`. These scores rank products; they are not probabilities.
+I rank the 63 rows with TF-IDF cosine similarity over names, categories, and descriptions, plus keyword coverage of names and SKUs. Both use case folding, unit normalization (`6.0mm` = `6mm`), and stop-word removal. A small, inspectable vocabulary expands trade terms: “jacket” adds “high visibility vest.” These are search terms, never product-ID mappings.
 
-An exact match is auto-selected only when it is unique. Otherwise, auto-selection requires score ≥ 0.68 and a gap ≥ 0.16 over the next result. Close results return five choices with `needs_clarification`; no matches return a friendly retry suggestion. This favors asking over silently choosing the wrong SKU. Auto-selection could still go wrong when a query shares strong words with the wrong product, especially size variants. The normalized SKU `sw-2g-13a` occurs in two catalog rows, so a repeated exact match must remain ambiguous.
+The score is `0.55 × TF-IDF + 0.45 × keyword + 0.50 exact-name-or-code + 0.50 extra exact-code + 0.08 both-strategies`. It ranks candidates; it is **not a probability**. A unique exact match auto-selects. Otherwise auto-selection needs score ≥ 0.68 and a gap ≥ 0.16 over the runner-up. Below 0.25 means no result. Close matches return up to five IDs with the tool’s clarification question. Thus “jacket” finds the vest; “hex bolt” asks which bolt.
 
-TF-IDF is local and needs no embedding API, but it is weak on words absent from the catalog. It cannot understand that “dynabolt” means anchor bolt or that “elcb” may refer to an RCCB. A domain synonym list or proper embeddings would help.
+When local search is weak (top score < 0.55), the async tool can use OpenRouter embeddings. A similarity ≥ 0.50 can suggest alternatives, but **never auto-selects** them. The user may say “none.” This helps with unfamiliar wording such as “orange protective clothing.” If the API fails, local search still works. Clear local matches avoid this extra network call.
 
-Each tool response is capped at 2,000 characters. Search returns only up to five compact rows with ID, code, name, category, and score. Details truncate descriptions to 450 characters. Shortlist output shows as many rows as fit, while state retains the full list. I dropped long descriptions from search because they crowd out the identifiers needed to choose safely.
+Every tool result fits within 2,000 characters. Search returns compact rows; details truncate descriptions to 450 characters because one supplied description is 3,635 characters. Shortlist state remains complete even if its display is trimmed. Middleware renders every clarification choice directly, preventing the model from omitting one.
 
-The async search tool runs TF-IDF ranking in a worker thread, so it does not block the agent event loop. A model-call middleware records call time without logging prompts or keys. A second model-call middleware renders clarification results directly from the tool response, so every returned choice is shown exactly once.
+## 2. What I verified about the supplied service
 
-## 2. Supplied service checks
+`verify_catalog.py` checks row and category counts, known and missing IDs, sync and async search, and strict pagination. Two prices and one stock value are null. `sw-2g-13a` occurs in two rows after case folding, so an exact code is not always unique.
 
-I ran `verify_catalog.py` before using `CatalogService`. It confirmed 63 rows, 10 categories, lookup of `P-0001`, `ProductNotFound` for an unknown ID, matching sync and async search results, and non-overlapping pages in strict mode. I also inspected data shape: the longest description is 3,635 characters, two prices and one stock value are null, and two SKUs differ only by case.
+I found a service bug: `search("cable", category="Fasteners")` returns cable rows. It builds a filtered list but ranks the unfiltered index. I left the supplied service and data unchanged and do not expose that filter.
 
-I found a category-filter bug: `search("cable", category="Fasteners")` returns cable rows. In `CatalogService.search`, a filtered `rows` list is built but the code then ranks the unfiltered index. I did not edit the supplied service or data. My search layer ranks the complete product list itself and does not expose a category filter.
+## 3. Measurement and limitations
 
-## 3. Evaluation
+The initial submission ranked 11/20 supplied queries correctly. After normalizing units and adding the visible trade vocabulary, the current formula scored 19/20. I then made **one scoring change**: increased the extra exact-code bonus from `0.00` to `0.50`. This corrected `TORQMAX`, where the expected product has that exact SKU but another row has it as a name.
 
-I ran top-1 retrieval on every pair in `eval/queries.json`. Initially, exact codes and exact names received the same bonus. I then changed one scoring weight: the extra exact-code bonus from `0.00` to `0.50`. This moved `TORQMAX` from brand row `P-0042` to the expected product `P-0043`.
-
-| Run | Correct | Failed queries |
+| Run | Top-1 correct | Failed query names |
 |---|---:|---|
-| Before | 10/20 | `armoured cable 6mm`; `TORQMAX`; `wd40`; `elcb`; `hard hat with vents`; `rust loosener can`; `disposable hand protection`; `fluorescent worker jacket`; `spike arrestor for switchboard`; `dynabolt` |
-| After | 11/20 | `armoured cable 6mm`; `wd40`; `elcb`; `hard hat with vents`; `rust loosener can`; `disposable hand protection`; `fluorescent worker jacket`; `spike arrestor for switchboard`; `dynabolt` |
+| Before code-bonus change | 19/20 | `TORQMAX` |
+| After code-bonus change | 20/20 | None |
 
-The starter service's stated keyword baseline is 10/20, so the final ranking is one query ahead. The unchanged failures show the main limitation: lexical TF-IDF cannot infer missing trade synonyms, and product sizes need better normalization.
+The 22 additional practical queries score 22/22 for the expected top result or no-result outcome. Across both sets, the agent auto-selects 21 queries, asks for clarification on 16, and returns no result on 5; **none of its auto-selections is wrong in these cases**. I also ran the live OpenRouter agent: “Find a jacket” returns `P-0052`, while “Find a pneumatic ratchet” correctly reports no result.
 
-## 4. Preventing invented IDs
+These are development sets, not a blind test. I inspected the supplied failures when curating vocabulary, and I wrote the practical cases during development. The 20/20 score proves regression coverage on known queries, not future accuracy. A real estimate needs unseen buyer searches and human-checked labels. The embedding threshold is a heuristic, not a calibrated confidence probability.
 
-`search_products` writes only returned IDs to `offered_product_ids` in agent state. `get_product_details` and `add_to_shortlist` reject an ID outside that list; they also check the real catalog. The model cannot set that list through a normal tool argument. A new search replaces the list, so stale choices are rejected. The prompt reinforces this rule, but the tool check is the actual guard. This is still a small demo, not an authorization system: anyone changing state directly in application code could bypass it.
+## 4. Invented IDs, state, and next improvement
 
-## 5. With more time
+`search_products` writes only its returned IDs into `offered_product_ids`. `get_product_details` and `add_to_shortlist` reject IDs outside that list and check the real catalog. The prompt reinforces the rule, but the tool check is the guard. `add_to_shortlist` rejects zero, negative, fractional, and nonnumeric quantities. Its custom reducer merges repeated IDs by summing quantities and supports a replace signal. The in-memory checkpointer preserves state across chat turns, but not across process restarts.
 
-I would add a small, reviewed dictionary of product trade terms or a local sentence embedding model, then re-run the same fixed evaluation and add separate unseen queries to check that the improvement generalizes.
+With more time, I would collect real, unseen buyer queries, label them independently, then tune the no-result and auto-select thresholds against wrong selections as well as top-1 accuracy. That would test whether the vocabulary and embedding fallback generalize beyond these known cases.

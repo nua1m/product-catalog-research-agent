@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import math
-import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
 from catalog import CatalogService
+from .vocabulary import expand_query, tokens
 
-TOKEN = re.compile(r"[a-z0-9]+")
-
-
-def tokens(text: str) -> list[str]:
-    # Split punctuation so a user can type a SKU with spaces or hyphens.
-    return TOKEN.findall(text.casefold())
-
+logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class SearchConfig:
@@ -27,12 +23,16 @@ class SearchConfig:
     auto_select_threshold: float = 0.68
     auto_select_margin: float = 0.16
     minimum_score: float = 0.08
+    result_floor: float = 0.25
+    semantic_fallback_trigger: float = 0.55
+    semantic_fallback_minimum: float = 0.50
 
 
 class HybridSearch:
-    def __init__(self, service: CatalogService, config: SearchConfig = SearchConfig()):
+    def __init__(self, service: CatalogService, config: SearchConfig = SearchConfig(), semantic_lookup=None):
         self.service = service
         self.config = config
+        self.semantic_lookup = semantic_lookup
         self.rows = service.all_products()
         # The short name matters more than a long marketing description.
         documents = [
@@ -57,9 +57,10 @@ class HybridSearch:
         return math.sqrt(sum(value * value for value in vector.values()))
 
     def rank(self, query: str) -> list[dict[str, Any]]:
-        words = tokens(query)
-        if not words:
+        original_words = tokens(query)
+        if not original_words:
             return []
+        words = expand_query(original_words)
         query_vector = self._vector(words)
         query_norm = self._norm(query_vector)
         normalized_query = " ".join(words)
@@ -96,8 +97,47 @@ class HybridSearch:
         return ranked
 
     def decision(self, query: str) -> dict[str, Any]:
-        ranked = self.rank(query)
-        if not ranked:
+        return self._decision_from_ranked(self.rank(query))
+
+    async def adecision(self, query: str) -> dict[str, Any]:
+        """Search locally, with a guarded semantic fallback for weak matches."""
+        local = await asyncio.to_thread(self.rank, query)
+        if not tokens(query):
+            return self._decision_from_ranked([])
+        if not self.semantic_lookup or (local and local[0]["score"] >= self.config.semantic_fallback_trigger):
+            return self._decision_from_ranked(local)
+        try:
+            similarity = await self.semantic_lookup.similarities(query, self.rows)
+        except Exception:
+            logger.warning("Semantic lookup unavailable; using local ranking", exc_info=True)
+            return self._decision_from_ranked(local)
+        if not similarity or max(similarity.values()) < self.config.semantic_fallback_minimum:
+            return self._decision_from_ranked(local)
+        local_scores = {item["id"]: item["score"] for item in local}
+        ranked = []
+        for row in self.rows:
+            dense = similarity.get(row["id"], 0.0)
+            if dense < 0.25 and row["id"] not in local_scores:
+                continue
+            ranked.append({
+                "id": row["id"], "code": row["code"], "name": row["name"],
+                "category": row["category"],
+                "score": round(dense + 0.10 * local_scores.get(row["id"], 0.0), 4),
+                "exact": False,
+            })
+        ranked.sort(key=lambda item: (-item["score"], item["id"]))
+        # A semantic-only rescue is a suggestion, never an automatic choice.
+        result = self._decision_from_ranked(ranked, allow_auto=False)
+        result["strategy"] = "semantic_fallback"
+        if result["status"] == "needs_clarification":
+            result["question"] = (
+                "I couldn't confirm an exact match. Are any of these close alternatives? "
+                "Please pick an ID, or say none."
+            )
+        return result
+
+    def _decision_from_ranked(self, ranked: list[dict[str, Any]], *, allow_auto: bool = True) -> dict[str, Any]:
+        if not ranked or ranked[0]["score"] < self.config.result_floor:
             return {
                 "status": "no_results",
                 "message": "I couldn't find a match. Try a product name, SKU, or a shorter search.",
@@ -107,10 +147,10 @@ class HybridSearch:
         margin = top["score"] - (ranked[1]["score"] if len(ranked) > 1 else 0)
         exact_count = sum(item["exact"] for item in ranked)
         unique_exact = top["exact"] and exact_count == 1
-        if unique_exact or (exact_count < 2 and
+        if allow_auto and (unique_exact or (exact_count < 2 and
             top["score"] >= self.config.auto_select_threshold
             and margin >= self.config.auto_select_margin
-        ):
+        )):
             return {"status": "selected", "product": top, "results": [top]}
         choices = ranked[:5]
         return {

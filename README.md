@@ -2,6 +2,8 @@
 
 A terminal chat agent that searches a 63-product catalog, asks for clarification when results are close, gives product details, and keeps a shortlist across turns. This is my solution to the [SuDu AI pre-task](https://aserious.sg.larksuite.com/wiki/QHfOwNb3piODiFkysMRlJhklgFf). The `catalog/` and `data/` files came from the [starter kit](https://github.com/aseriousco/product-catalog-kit) and were not changed.
 
+Search combines local TF-IDF, keyword matching, unit and SKU normalization, and a small product vocabulary. Weak local matches can use [OpenRouter embeddings](https://openrouter.ai/docs/api/api-reference/embeddings/create-embeddings) to suggest alternatives. An embedding-only match never auto-selects a product.
+
 ## Requirements
 
 - Python 3.10 or newer (tested with Python 3.11)
@@ -25,29 +27,31 @@ Edit `.env` and replace the placeholder with your key from [OpenRouter Keys](htt
 
 On macOS or Linux, activate the virtual environment with `source .venv/bin/activate`, install with `python -m pip install -r requirements.txt`, copy `.env.example` to `.env`, then run `python chat.py`.
 
-Try: `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits.
+Try: `Find a jacket` (returns the high visibility vest), or `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits.
 
 ## Verification
 
 ```powershell
 .\.venv\Scripts\python.exe verify_catalog.py
 .\.venv\Scripts\python.exe evaluate.py
+.\.venv\Scripts\python.exe evaluate_real_world.py
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-`verify_catalog.py` checks the supplied service's basic contract and prints one finding. `evaluate.py` runs all 20 fixed queries before and after one scoring change. The tests use a scripted model to exercise the real LangChain agent, including async search, tool messages, state across turns, errors, and shortlist merging. They do not require an API key.
+`verify_catalog.py` checks the supplied service's basic contract and prints one finding. `evaluate.py` runs all 20 fixed queries before and after one scoring change. `evaluate_real_world.py` checks 22 practical queries, including absent items. The tests use a scripted model to exercise the real LangChain agent, including async search, tool messages, state across turns, errors, and shortlist merging. These checks do not require an API key. The two evaluation sets were used during development; their scores are regression evidence, not a blind estimate of future accuracy.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
 | `app/search.py` | TF-IDF plus keyword ranking and confidence decisions |
+| `app/vocabulary.py`, `app/semantic.py` | Trade terms, normalization, optional embedding fallback |
 | `app/state.py` | LangGraph state and custom shortlist reducer |
 | `app/tools.py` | Four model-facing tools and compact responses |
 | `app/agent.py` | LangChain `create_agent`, OpenRouter model, middleware |
 | `chat.py` | Interactive terminal chat |
 | `record_demos.py` | Recreate the three live transcripts (uses OpenRouter) |
-| `evaluate.py`, `verify_catalog.py` | Retrieval evaluation and service contract check |
+| `evaluate.py`, `evaluate_real_world.py`, `verify_catalog.py` | Retrieval and behavior evaluation; service contract check |
 | `WRITEUP.md` | Design choices, findings, and results |
 | `demos/` | Three short example transcripts |
 

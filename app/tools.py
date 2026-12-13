@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import Annotated, Any
 
@@ -39,9 +38,9 @@ def make_tools(service: CatalogService, search: HybridSearch):
         tool_call_id: Annotated[str, InjectedToolCallId],
     ) -> Command:
         """Search the catalog by product name, description, or SKU. Use before choosing an ID."""
-        # TF-IDF ranking runs in a worker thread, so it does not block the
-        # agent's event loop. This is an actual asynchronous tool execution.
-        result = await asyncio.to_thread(search.decision, query)
+        # Local ranking runs in a worker thread. Weak matches can also await
+        # OpenRouter embeddings without blocking the agent event loop.
+        result = await search.adecision(query)
         offered = [row["id"] for row in result["results"]]
         selected = result.get("product") if result["status"] == "selected" else None
         return _command(
@@ -75,11 +74,15 @@ def make_tools(service: CatalogService, search: HybridSearch):
     @tool
     def add_to_shortlist(
         product_id: str,
-        quantity: int,
+        quantity: int | float | str,
         state: Annotated[dict, InjectedState],
         tool_call_id: Annotated[str, InjectedToolCallId],
     ) -> Command:
         """Add a positive whole-number quantity of a previously found product to the shortlist."""
+        if isinstance(quantity, str) and quantity.isdecimal():
+            quantity = int(quantity)
+        elif isinstance(quantity, float) and quantity.is_integer():
+            quantity = int(quantity)
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
             return _command(tool_call_id, {
                 "status": "invalid_quantity", "message": "Quantity must be a positive whole number."

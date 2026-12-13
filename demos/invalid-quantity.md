@@ -6,7 +6,7 @@ Live OpenRouter agent transcript. Tool results are included for verification.
 
 **Tool call:** `search_products` with `{"query": "FST-HB-M12X50"}`
 
-**Tool result:** `{"status":"selected","product":{"id":"P-0001","code":"FST-HB-M12X50","name":"Hex Bolt M12 x 50mm","category":"Fasteners","score":1.45,"exact":true},"results":[{"id":"P-0001","code":"FST-HB-M12X50","name":"Hex Bolt M12 x 50mm","category":"Fasteners","score":1.45,"exact":true}]}`
+**Tool result:** `{"status":"selected","product":{"id":"P-0001","code":"FST-HB-M12X50","name":"Hex Bolt M12 x 50mm","category":"Fasteners","score":1.8656,"exact":true},"results":[{"id":"P-0001","code":"FST-HB-M12X50","name":"Hex Bolt M12 x 50mm","category":"Fasteners","score":1.8656,"exact":true}]}`
 
 **Tool call:** `get_product_details` with `{"product_id": "P-0001"}`
 
@@ -17,7 +17,7 @@ Live OpenRouter agent transcript. Tool results are included for verification.
 - **Name:** Hex Bolt M12 x 50mm
 - **Category:** Fasteners
 - **Price:** 1.85 MYR
-- **Stock:** 420 PCS
+- **Stock:** 420 units
 - **Description:** Grade 8.8 zinc-plated hexagon head bolt, coarse thread, 50mm shank.
 
 **User:** Add 0 of P-0001 to my shortlist.

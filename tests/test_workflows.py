@@ -39,6 +39,43 @@ class ScriptedModel(BaseChatModel):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_remove_shortlist_items_without_research_and_preserve_other_rows(self):
+        async def run():
+            service = CatalogService()
+            tools = make_tools(service, HybridSearch(service))
+            self.assertEqual(len(tools), 4)
+            items = [dict(service.get_product("P-0017"), quantity=3),
+                     dict(service.get_product("P-0032"), quantity=1)]
+            calls = [
+                ("Remove one gland", {"product_id": "P-0017", "action": "remove", "quantity": 1}, "removed", 2),
+                ("Remove 99 glands", {"product_id": "P-0017", "action": "remove", "quantity": 99}, "invalid_quantity", 2),
+                ("Remove zero", {"product_id": "P-0017", "action": "remove", "quantity": 0}, "invalid_quantity", 2),
+                ("Remove this absent item", {"product_id": "P-9999", "action": "remove"}, "not_in_shortlist", 2),
+                ("Remove all glands", {"product_id": "P-0017", "action": "remove"}, "removed", 0),
+            ]
+            responses = []
+            for n, (_, args, _, _) in enumerate(calls):
+                responses.extend([AIMessage(content="", tool_calls=[{
+                    "name": "add_to_shortlist", "args": args, "id": str(n),
+                }]), AIMessage(content="Done.")])
+            agent = create_agent(model=ScriptedModel(responses=responses), tools=tools,
+                state_schema=AgentState, middleware=[enforce_clarification], checkpointer=InMemorySaver())
+            config = {"configurable": {"thread_id": "remove"}}
+            for n, (prompt, _, expected, count) in enumerate(calls):
+                inputs = {"messages": [HumanMessage(content=prompt)]}
+                if n == 0:
+                    inputs["shortlist"] = items
+                state = await agent.ainvoke(inputs, config)
+                tool_result = next(m for m in reversed(state["messages"]) if isinstance(m, ToolMessage))
+                self.assertEqual(json.loads(tool_result.content)["status"], expected)
+                remaining = {r["id"]: r["quantity"] for r in state["shortlist"]}
+                self.assertEqual(remaining.get("P-0017", 0), count)
+                self.assertEqual(remaining["P-0032"], 1)
+                if expected == "removed":
+                    self.assertIn("Removed", state["messages"][-1].content)
+            self.assertEqual(items[0]["quantity"], 3)
+        asyncio.run(run())
+
     def test_overview_uses_real_tool_and_displays_every_category(self):
         async def run():
             service = CatalogService()

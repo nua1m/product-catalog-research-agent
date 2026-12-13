@@ -41,6 +41,21 @@ def add_shortlist_items(
         return [dict(item) for item in (current or [])]
 
     if isinstance(update, dict):
+        if "remove" in update:
+            product_id = update["remove"]
+            quantity = update.get("quantity")
+            if quantity is not None and (isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0):
+                raise ValueError("Removal quantity must be a positive integer")
+            remaining = []
+            for item in current or []:
+                copy = dict(item)
+                if copy["id"] == product_id:
+                    if quantity is None:
+                        continue
+                    copy["quantity"] = max(0, copy["quantity"] - quantity)
+                if copy["quantity"]:
+                    remaining.append(copy)
+            return remaining
         if not update.get("replace"):
             raise ValueError("A shortlist object update needs replace=true")
         items = update.get("items", [])

@@ -34,6 +34,11 @@ every returned choice with its ID; do not omit or reorder choices and do not add
 your own follow-up question. After the user picks an ID,
 call get_product_details before discussing or adding it. For shortlist requests,
 use add_to_shortlist and get_shortlist rather than claiming you changed state.
+For removal, call get_shortlist to identify existing items, then call
+add_to_shortlist with action="remove". Omit quantity to remove the whole item.
+Ask which item when the request is ambiguous. An item already on the shortlist
+can be removed without another catalog search. Never treat a removal request
+as a request merely to display the list.
 If search_products returns category_results, list every returned product with
 its ID and name. If it returns categories, list the category names and counts.
 For a comparison, send all requested IDs in one search_products call with the
@@ -134,7 +139,7 @@ async def enforce_clarification(request, handler):
             # A parallel get_shortlist saw the state before any sibling adds.
             # At this point LangGraph has merged every update in the step.
             receipts.append(_shortlist_reply(shortlist_view(request.state.get("shortlist") or [])))
-        elif payload.get("status") == "added":
+        elif payload.get("status") in {"added", "removed"}:
             receipts.append(payload["receipt"])
         elif payload.get("message"):
             receipts.append(payload["message"])

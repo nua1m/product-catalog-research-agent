@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_core.tools import InjectedToolCallId, tool
@@ -110,18 +110,39 @@ def make_tools(service: CatalogService, search: HybridSearch):
     @tool
     def add_to_shortlist(
         product_id: str,
-        quantity: int | float | str | bool,
         state: Annotated[dict, InjectedState],
         tool_call_id: Annotated[str, InjectedToolCallId],
+        quantity: int | float | str | bool | None = None,
+        action: Literal["add", "remove"] = "add",
     ) -> Command:
-        """Add a positive whole-number quantity of a previously found product to the shortlist."""
+        """Edit the shortlist. Add requires a positive quantity and a searched ID.
+        For removal use action='remove' and an ID from get_shortlist. Omit quantity
+        to remove the whole item, or supply a positive quantity to remove that many.
+        """
         if isinstance(quantity, str) and quantity.isdecimal():
             quantity = int(quantity)
         elif isinstance(quantity, float) and quantity.is_integer():
             quantity = int(quantity)
-        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+        if quantity is not None and (isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0):
             return _command(tool_call_id, {
                 "status": "invalid_quantity", "message": "Quantity must be a positive whole number."
+            })
+        if action == "remove":
+            item = next((row for row in state.get("shortlist") or [] if row["id"] == product_id), None)
+            if item is None:
+                return _command(tool_call_id, {"status": "not_in_shortlist",
+                    "message": f"{product_id} is not on your shortlist."})
+            if quantity is not None and quantity > item["quantity"]:
+                return _command(tool_call_id, {"status": "invalid_quantity",
+                    "message": f"Only {item['quantity']} units are on the shortlist. Remove that many or omit quantity to remove the item."})
+            count = item["quantity"] if quantity is None else quantity
+            return _command(tool_call_id, {
+                "status": "removed", "id": product_id, "quantity_removed": count,
+                "receipt": f"Removed {count} × {item['name']} ({product_id}) from your shortlist.",
+            }, shortlist={"remove": product_id, "quantity": quantity}, selected_product=None)
+        if quantity is None:
+            return _command(tool_call_id, {
+                "status": "invalid_quantity", "message": "Specify a positive whole-number quantity to add."
             })
         if product_id not in state.get("offered_product_ids", []):
             return _command(tool_call_id, {

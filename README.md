@@ -27,7 +27,7 @@ Edit `.env` and replace the placeholder with your key from [OpenRouter Keys](htt
 
 On macOS or Linux, activate the virtual environment with `source .venv/bin/activate`, install with `python -m pip install -r requirements.txt`, copy `.env.example` to `.env`, then run `python chat.py`.
 
-Try: `Do you have electrical items?` (lists all nine products in the catalog's `Electrical` and `Electricals` categories), `What items do u have?` (lists categories and counts, then lets you choose one), `Find a jacket` (returns the high visibility vest), or `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits.
+Try: `Do you have electrical items?` (lists all nine products in the catalog's `Electrical` and `Electricals` categories), `What items do u have?` (lists categories and counts, then lets you choose one), `Find a jacket` (returns the high visibility vest), or `Find a hex bolt`, choose an ID from the list, `Add 2 of P-0001`, `Add 3 more of P-0001`, and `Show my shortlist`. Type `exit` to quit. The shortlist persists during that terminal session; it resets when the process exits. To remove a whole row, ask `Remove P-0001 from my shortlist`. To reduce its quantity, ask `Remove one of P-0001`. The existing `add_to_shortlist` tool accepts `action="remove"` for these edits.
 
 ## Verification
 
@@ -48,7 +48,7 @@ Run the live buyer checks with an OpenRouter key:
 .\.venv\Scripts\python.exe evaluate_chats.py
 ```
 
-The thirteen conversations in `eval/buyer_chats.json` check reply text and shortlist contents after every turn, plus the selected ID where relevant. They include panel comparisons, material exclusions, pipe length ranges, RM receipts and missing prices. A mixed shortlist shows the priced subtotal and identifies items whose prices are unavailable. For example, ask "Compare P-0032 and P-0033 on wattage and price", then "Add one of the cheaper panel". To try independently written questions, pass another JSON file with the same structure. Each run makes live API calls and can incur charges.
+The fourteen conversations in `eval/buyer_chats.json` check reply text and shortlist contents after every turn, plus the selected ID where relevant. They include panel comparisons, material exclusions, pipe length ranges, RM receipts and missing prices. A mixed shortlist shows the priced subtotal and identifies items whose prices are unavailable. For example, ask "Compare P-0032 and P-0033 on wattage and price", then "Add one of the cheaper panel". To try independently written questions, pass another JSON file with the same structure. Each run makes live API calls and can incur charges.
 
 ## Files
 

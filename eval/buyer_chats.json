@@ -1,4 +1,12 @@
 [
+  {"name":"remove and reduce shortlist", "turns":[
+    {"ask":"Find P-0017 and add three to my shortlist.", "answer":["Added 3"],"shortlist":{"P-0017":3}},
+    {"ask":"Also find P-0032 and add one.", "answer":["Added 1"],"shortlist":{"P-0017":3,"P-0032":1}},
+    {"ask":"Remove one of the cable glands from my shortlist.", "answer":["Removed 1"],"shortlist":{"P-0017":2,"P-0032":1}},
+    {"ask":"Remove P-0017 from my shortlist entirely.", "answer":["Removed 2"],"shortlist":{"P-0032":1}},
+    {"ask":"Show my shortlist and total.", "answer":["P-0032: 1"],"amounts":["RM32.00"],"shortlist":{"P-0032":1}},
+    {"ask":"Remove the remaining panel from the shortlist.", "answer":["Removed 1"],"shortlist":{}},
+    {"ask":"Show my shortlist.", "answer":["empty"],"amounts":["RM0.00"],"shortlist":{}}]},
   {"name":"jacket singular", "turns":[
     {"ask":"Do u have any jacket?", "answer":["P-0052","High Visibility Vest"],"selected":"P-0052","shortlist":{}}]},
   {"name":"jackets plural", "turns":[
